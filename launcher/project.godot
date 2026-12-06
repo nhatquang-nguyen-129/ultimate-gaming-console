@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="RetroDisc Console"
-config/version="1.3.0"
+config/version="1.4.0"
 run/main_scene="res://scenes/home/home.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="RetroDisc"
@@ -23,6 +23,7 @@ Settings="*res://scripts/autoload/settings.gd"
 Library="*res://scripts/autoload/library.gd"
 Artwork="*res://scripts/autoload/artwork.gd"
 GameRunner="*res://scripts/autoload/game_runner.gd"
+GameFinder="*res://scripts/autoload/game_finder.gd"
 InputMode="*res://scripts/autoload/input_mode.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
 

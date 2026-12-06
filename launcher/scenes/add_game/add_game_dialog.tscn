@@ -63,6 +63,11 @@ text = "Add Game"
 layout_mode = 2
 theme_override_constants/separation = 14
 
+[node name="FindButton" type="Button" parent="Center/Panel/VBox/ChoicePage"]
+layout_mode = 2
+text = "Find installed games"
+alignment = 0
+
 [node name="ExeButton" type="Button" parent="Center/Panel/VBox/ChoicePage"]
 layout_mode = 2
 text = "Choose an .exe file"
@@ -84,6 +89,42 @@ theme_override_colors/font_color = Color(0.7, 0.73, 0.8, 1)
 theme_override_font_sizes/font_size = 18
 text = "Tip: you can also drag an .exe file onto the launcher window."
 autowrap_mode = 3
+
+[node name="FoundPage" type="VBoxContainer" parent="Center/Panel/VBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="StatusLabel" type="Label" parent="Center/Panel/VBox/FoundPage"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.73, 0.8, 1)
+theme_override_font_sizes/font_size = 18
+text = "Searching…"
+autowrap_mode = 3
+
+[node name="Scroll" type="ScrollContainer" parent="Center/Panel/VBox/FoundPage"]
+custom_minimum_size = Vector2(760, 420)
+layout_mode = 2
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="ResultList" type="VBoxContainer" parent="Center/Panel/VBox/FoundPage/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="DetailLabel" type="Label" parent="Center/Panel/VBox/FoundPage"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.73, 0.8, 1)
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 1
+
+[node name="FoundBackButton" type="Button" parent="Center/Panel/VBox/FoundPage"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back"
 
 [node name="ConfirmPage" type="VBoxContainer" parent="Center/Panel/VBox"]
 visible = false

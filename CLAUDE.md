@@ -86,6 +86,7 @@ Nền tảng: **chỉ Windows 10/11**.
 | `InputMode` | Theo dõi thiết bị dùng gần nhất (chuột/phím hay gamepad); phát signal `input_mode_changed`; ẩn/hiện con trỏ chuột |
 | `DiscWatcher` | Tìm các ổ đĩa quang, poll mỗi ~1,5s; phát `disc_inserted(drive: String, label: String)` và `disc_removed(drive: String)`; mở khay (eject) |
 | `GameRunner` | Chạy game, theo dõi tiến trình, phát `game_started(game_id)` và `game_exited(game_id)`; giữ cờ `is_game_running` |
+| `GameFinder` | Tìm game đã cài để thêm bằng gamepad: đọc shortcut `.lnk` (Desktop, Start Menu) + quét thư mục game, chạy trong luồng phụ; phát `search_finished(results)` |
 | `Sfx` | Phát âm thanh UI (di chuyển, chọn, quay lại, đĩa vào, thêm game xong) |
 
 Nguyên tắc: **scene giao tiếp với autoload qua signal**. Scene không tự đọc file, ổ đĩa hay gọi PowerShell.
@@ -273,7 +274,9 @@ Mọi màn hình **trong launcher** đều dùng được cả hai loại. Code 
    $s.TargetPath; $s.Arguments; $s.WorkingDirectory
    ```
    Sau luồng "Cài từ đĩa": chỉ gợi ý shortcut **được tạo sau thời điểm bắt đầu chờ**.
-2. **Quét thư mục** (dùng được bằng gamepad): quét `scan_folders` (trong Thread), liệt kê `.exe`, lọc bỏ `unins*`, `setup*`, `vcredist*`, `dxsetup*`, `*CrashHandler*`, `*redist*`. Ưu tiên exe trùng tên thư mục hoặc dung lượng lớn nhất.
+2. **Quét thư mục** (dùng được bằng gamepad): quét `scan_folders` + các thư mục phổ biến nếu có (`C:/Games`, `C:/GOG Games`, `C:/Program Files (x86)/GOG Galaxy/Games`). Mỗi thư mục con = một game; tìm `.exe` sâu tối đa 3 cấp, lọc bỏ `unins*`, `setup*`, `vcredist*`, `dxsetup*`, `*CrashHandler*`, `*redist*`… Ưu tiên exe trùng tên thư mục, sau đó exe nặng nhất.
+   - Thứ tự hiển thị trong "Find installed games": shortcut có đường dẫn "giống game" (`game`, `steam`, `epic`, `gog`, tên giả lập…) → game từ quét thư mục → các shortcut còn lại. Game đã có trong thư viện bị loại.
+   - Shortcut `.url` (ví dụ game Steam tạo trên Desktop) chưa được hỗ trợ.
 3. **Hộp thoại chọn file của Windows**: `FileDialog` với `use_native_dialog = true`, lọc `*.exe`.
 4. **Kéo thả** file `.exe` vào cửa sổ launcher: signal `get_window().files_dropped`.
 
@@ -296,10 +299,10 @@ Cách người dùng thêm ảnh:
 
 - [x] **Giai đoạn 0** — Khởi tạo repo, project Godot trống (renderer Compatibility, cửa sổ 1920×1080), `.gitignore` (bỏ `.godot/`, `export/`; **giữ** các file `*.import` vì Godot 4 cần chúng), README.
 - [x] **Giai đoạn 1** — Home: ảnh nền đổi theo game, GameRow + CardRow, dữ liệu giả, điều khiển chuột/phím/gamepad (`InputMode`), âm thanh UI.
-- [ ] **Giai đoạn 2** — `Settings`, `Library`, `Artwork`, `GameRunner`: đọc thư viện thật, thêm game bằng file `.exe` (hộp thoại, kéo thả, gợi ý shortcut, quét thư mục), chạy game, thoát game thì về Home.
+- [x] **Giai đoạn 2** — `Settings`, `Library`, `Artwork`, `GameRunner`: đọc thư viện thật, thêm game bằng file `.exe` (hộp thoại, kéo thả, gợi ý shortcut, quét thư mục), chạy game, thoát game thì về Home.
   - [x] **2a** — 4 autoload trên + dialog Add Game (hộp thoại Windows, kéo thả) + chạy game / quay về Home.
   - [x] **Menu tùy chọn của tile** (kéo lên từ GĐ 5) — Play / Rename / Remove from Library (chỉ gỡ khỏi launcher, không xóa file game).
-  - [ ] **2b** — Gợi ý shortcut `.lnk` + quét `scan_folders` (thêm game bằng gamepad).
+  - [x] **2b** — Gợi ý shortcut `.lnk` + quét `scan_folders` (thêm game bằng gamepad).
 - [ ] **Giai đoạn 3** — `DiscWatcher` + luồng "Cài từ đĩa": chờ đĩa, mở khay, mở Explorer / setup, chờ cài, gợi ý shortcut mới.
 - [ ] **Giai đoạn 4** — Quản lý ảnh: kéo thả ảnh, SteamGridDB, ảnh mặc định.
 - [ ] **Giai đoạn 5** — Boot screen, menu cài đặt, `home_combo`, khởi động cùng Windows, export ra `.exe`.
