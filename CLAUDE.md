@@ -54,6 +54,7 @@ Nền tảng: **chỉ Windows 10/11**.
 ├─ CLAUDE.md
 ├─ README.md
 ├─ .gitignore
+├─ tools/                       # Script phụ trợ (Python), ví dụ generate_ui_sounds.py tạo âm thanh UI
 └─ launcher/                    # Project Godot (chứa project.godot)
    ├─ project.godot
    ├─ scenes/
@@ -64,12 +65,11 @@ Nền tảng: **chỉ Windows 10/11**.
    │  └─ components/            # GameTile, Card, ButtonPrompt, Toast...
    ├─ scripts/
    │  ├─ autoload/              # Singleton toàn cục (xem mục 5)
-   │  └─ ...
+   │  └─ json_file.gd           # Đọc/ghi JSON an toàn (ghi file tạm rồi đổi tên)
    ├─ assets/
    │  ├─ fonts/  sounds/  images/  shaders/
+   │  ├─ theme/launcher_theme.tres   # Theme chung: font, Button, LineEdit
    │  └─ CREDITS.md
-   ├─ config/
-   │  └─ default_settings.json
    └─ tests/                    # gdUnit4
 ```
 
@@ -153,12 +153,13 @@ Godot không có API sẵn. Gọi PowerShell qua `OS.execute`:
 
 ## 6. Định dạng dữ liệu
 
-### 6.1 Thư mục thư viện (mặc định `D:/RetroConsole/`, cấu hình được)
-Nếu ổ không tồn tại thì dùng `user://library/`.
+### 6.1 Vị trí file cấu hình và thư mục thư viện
+- Project bật "custom user dir" tên `RetroDisc`, nên `user://` = **`%APPDATA%\RetroDisc\`**.
+- `settings.json` luôn nằm ở **`user://settings.json`**. Lần chạy đầu tự tạo với giá trị mặc định (giá trị mặc định nằm trong `settings.gd`).
+- Thư viện mặc định là **`user://library/`**, đổi được bằng `library_path` trong `settings.json`. Không mặc định ổ `D:` vì trên nhiều máy `D:` là ổ đĩa quang.
 ```
-RetroConsole/
+<library_path>/
 ├─ library.json
-├─ settings.json
 └─ games/
    └─ <game-id>/
       └─ art/              # CHỈ chứa ảnh/metadata, KHÔNG chứa dữ liệu game
@@ -201,13 +202,14 @@ RetroConsole/
 ```json
 {
   "format_version": 1,
-  "library_path": "D:/RetroConsole",
+  "library_path": "",
   "disc_drives": [],
   "scan_folders": ["C:/Games"],
   "steamgriddb_api_key_env": "STEAMGRIDDB_API_KEY",
   "audio": { "music": 0.6, "sfx": 0.8 }
 }
 ```
+- `library_path` rỗng = `user://library`.
 - `disc_drives` rỗng = tự phát hiện ổ đĩa quang (mục 5.3).
 - API key SteamGridDB đọc từ **biến môi trường**, không lưu trong file, không commit.
 
@@ -244,7 +246,7 @@ RetroConsole/
 - **TopBar**: đồng hồ, biểu tượng đĩa khi có đĩa trong ổ.
 
 ### 7.3 Điều khiển: chuột + bàn phím + gamepad
-Mọi màn hình **trong launcher** đều dùng được cả hai loại. Code chỉ dùng **action** trong Input Map, không xử lý phím/nút thô.
+Mọi màn hình **trong launcher** đều dùng được cả hai loại. Code chỉ dùng **action** trong Input Map, không xử lý phím/nút thô. Các action bổ sung được **đăng ký bằng code** trong `InputMode._register_actions()` (dễ đọc hơn định dạng của `project.godot`); muốn đổi phím thì sửa ở đó.
 
 | Action | Bàn phím | Chuột | Gamepad |
 |---|---|---|---|
@@ -292,8 +294,10 @@ Cách người dùng thêm ảnh:
 ## 9. Lộ trình phát triển
 
 - [x] **Giai đoạn 0** — Khởi tạo repo, project Godot trống (renderer Compatibility, cửa sổ 1920×1080), `.gitignore` (bỏ `.godot/`, `export/`; **giữ** các file `*.import` vì Godot 4 cần chúng), README.
-- [ ] **Giai đoạn 1** — Home: ảnh nền đổi theo game, GameRow + CardRow, dữ liệu giả, điều khiển chuột/phím/gamepad (`InputMode`), âm thanh UI.
+- [x] **Giai đoạn 1** — Home: ảnh nền đổi theo game, GameRow + CardRow, dữ liệu giả, điều khiển chuột/phím/gamepad (`InputMode`), âm thanh UI.
 - [ ] **Giai đoạn 2** — `Settings`, `Library`, `Artwork`, `GameRunner`: đọc thư viện thật, thêm game bằng file `.exe` (hộp thoại, kéo thả, gợi ý shortcut, quét thư mục), chạy game, thoát game thì về Home.
+  - [ ] **2a** — 4 autoload trên + dialog Add Game (hộp thoại Windows, kéo thả) + chạy game / quay về Home.
+  - [ ] **2b** — Gợi ý shortcut `.lnk` + quét `scan_folders` (thêm game bằng gamepad).
 - [ ] **Giai đoạn 3** — `DiscWatcher` + luồng "Cài từ đĩa": chờ đĩa, mở khay, mở Explorer / setup, chờ cài, gợi ý shortcut mới.
 - [ ] **Giai đoạn 4** — Quản lý ảnh: kéo thả ảnh, SteamGridDB, ảnh mặc định.
 - [ ] **Giai đoạn 5** — Boot screen, menu cài đặt, xóa / sửa game, `home_combo`, khởi động cùng Windows, export ra `.exe`.

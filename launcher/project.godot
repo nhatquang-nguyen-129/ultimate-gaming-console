@@ -11,9 +11,20 @@ config_version=5
 [application]
 
 config/name="RetroDisc Console"
-config/version="1.0.0"
+config/version="1.2.0"
 run/main_scene="res://scenes/home/home.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="RetroDisc"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+Settings="*res://scripts/autoload/settings.gd"
+Library="*res://scripts/autoload/library.gd"
+Artwork="*res://scripts/autoload/artwork.gd"
+GameRunner="*res://scripts/autoload/game_runner.gd"
+InputMode="*res://scripts/autoload/input_mode.gd"
+Sfx="*res://scripts/autoload/sfx.gd"
 
 [display]
 
@@ -23,6 +34,10 @@ window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[gui]
+
+theme/custom="res://assets/theme/launcher_theme.tres"
 
 [rendering]
 
