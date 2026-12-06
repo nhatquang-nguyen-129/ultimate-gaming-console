@@ -1,0 +1,14 @@
+# Chuẩn hóa xuống dòng LF cho file text (Godot khuyến nghị), tránh diff rác giữa Windows/Linux
+* text=auto eol=lf
+
+# File nhị phân
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ogg binary
+*.wav binary
+*.mp3 binary
+*.ttf binary
+*.otf binary
+*.exe binary

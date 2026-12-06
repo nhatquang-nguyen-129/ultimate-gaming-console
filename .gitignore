@@ -1,0 +1,17 @@
+# Godot: cache nội bộ của editor, tự tạo lại khi mở project
+.godot/
+
+# Bản build .exe khi export
+/export/
+/launcher/export/
+
+# File tạm
+*.tmp
+*.log
+
+# Cài đặt cá nhân của Claude Code (có thể chứa thông tin riêng)
+.claude/settings.local.json
+
+# Windows
+Thumbs.db
+desktop.ini
