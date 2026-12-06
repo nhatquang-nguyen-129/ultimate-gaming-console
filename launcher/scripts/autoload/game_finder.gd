@@ -1,4 +1,5 @@
-# GameFinder — autoload tìm game đã cài trên máy để thêm vào thư viện bằng gamepad (CLAUDE.md mục 8.1).
+# GameFinder — autoload tìm game đã cài trên máy để thêm vào thư viện bằng gamepad
+# (CLAUDE.md mục 8.1).
 #
 # Hai nguồn:
 #   1. Shortcut .lnk trên Desktop và Start Menu (của người dùng và của mọi người dùng).
@@ -27,21 +28,59 @@ const COMMON_GAME_FOLDERS: Array[String] = [
 
 # File exe có tên khớp các mẫu này không phải game (bộ cài, gỡ cài, thư viện phụ...).
 const EXCLUDED_EXE_PATTERNS: Array[String] = [
-	"unins*", "*uninstall*", "setup*", "install*", "vcredist*", "vc_redist*", "dxsetup*",
-	"dxwebsetup*", "*crashhandler*", "*crashreport*", "*redist*", "*updater*", "*launcherhelper*",
-	"ue4prereq*", "dotnet*", "oalinst*", "physx*",
+	"unins*",
+	"*uninstall*",
+	"setup*",
+	"install*",
+	"vcredist*",
+	"vc_redist*",
+	"dxsetup*",
+	"dxwebsetup*",
+	"*crashhandler*",
+	"*crashreport*",
+	"*redist*",
+	"*updater*",
+	"*launcherhelper*",
+	"ue4prereq*",
+	"dotnet*",
+	"oalinst*",
+	"physx*",
 ]
 # Shortcut có tên chứa các từ này không phải game.
 const EXCLUDED_SHORTCUT_WORDS: Array[String] = [
-	"uninstall", "readme", "manual", "help", "website", "support", "license", "documentation",
+	"uninstall",
+	"readme",
+	"manual",
+	"help",
+	"website",
+	"support",
+	"license",
+	"documentation",
 ]
 # Shortcut trỏ vào các nơi này là ứng dụng hệ thống / văn phòng, không phải game.
-const EXCLUDED_TARGET_PARTS: Array[String] = ["/windows/", "/microsoft", "/windowsapps/", "/common files/"]
+const EXCLUDED_TARGET_PARTS: Array[String] = [
+	"/windows/", "/microsoft", "/windowsapps/", "/common files/"
+]
 
 # Đường dẫn chứa các từ này nhiều khả năng là game / giả lập: được xếp lên đầu danh sách.
 const GAME_HINTS: Array[String] = [
-	"game", "steam", "gog", "epic", "riot", "ubisoft", "/ea ", "origin", "rockstar", "blizzard",
-	"battle.net", "emulator", "duckstation", "pcsx2", "retroarch", "dolphin", "ppsspp",
+	"game",
+	"steam",
+	"gog",
+	"epic",
+	"riot",
+	"ubisoft",
+	"/ea ",
+	"origin",
+	"rockstar",
+	"blizzard",
+	"battle.net",
+	"emulator",
+	"duckstation",
+	"pcsx2",
+	"retroarch",
+	"dolphin",
+	"ppsspp",
 ]
 
 const MAX_SCAN_DEPTH: int = 3  # tìm exe sâu tối đa 3 cấp trong mỗi thư mục game
@@ -103,6 +142,7 @@ func search(since_unix: int = 0) -> void:
 
 # --- Chạy trong luồng phụ ----------------------------------------------------------
 
+
 # Thứ tự kết quả: shortcut "giống game" → game trong thư mục quét → các shortcut còn lại.
 # Trong mỗi nhóm shortcut, mới tạo xếp trước.
 func _search_in_thread(since_unix: int, known_targets: Dictionary, folders: Array[String]) -> void:
@@ -112,7 +152,9 @@ func _search_in_thread(since_unix: int, known_targets: Dictionary, folders: Arra
 	var folder_games: Array = []
 
 	var shortcuts: Array = _read_shortcuts()
-	shortcuts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["created"] > b["created"])
+	shortcuts.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool: return a["created"] > b["created"]
+	)
 	for item: Dictionary in shortcuts:
 		if since_unix > 0 and item["created"] < since_unix:
 			continue
@@ -154,7 +196,9 @@ func _read_shortcuts() -> Array:
 	var text: String = "".join(PackedStringArray(output)).strip_edges()
 	var parsed: Variant = JSON.parse_string(text)
 	if exit_code != 0 or not parsed is Array:
-		push_warning("GameFinder: không đọc được shortcut (mã %d): %s" % [exit_code, text.left(300)])
+		push_warning(
+			"GameFinder: không đọc được shortcut (mã %d): %s" % [exit_code, text.left(300)]
+		)
 		return []
 	var items: Array = []
 	for raw: Variant in parsed:
@@ -164,14 +208,19 @@ func _read_shortcuts() -> Array:
 		if target == "" or not FileAccess.file_exists(target):
 			continue
 		var args_text: String = str(raw.get("args", "")).strip_edges()
-		items.append({
-			"title": str(raw.get("name", target.get_file().get_basename())),
-			"target": target,
-			"args": [] if args_text == "" else _split_args(args_text),
-			"working_dir": str(raw.get("working_dir", "")).replace("\\", "/"),
-			"source": "shortcut",
-			"created": int(raw.get("created", 0)),
-		})
+		(
+			items
+			. append(
+				{
+					"title": str(raw.get("name", target.get_file().get_basename())),
+					"target": target,
+					"args": [] if args_text == "" else _split_args(args_text),
+					"working_dir": str(raw.get("working_dir", "")).replace("\\", "/"),
+					"source": "shortcut",
+					"created": int(raw.get("created", 0)),
+				}
+			)
+		)
 	return items
 
 
@@ -199,14 +248,19 @@ func _scan_folder(folder: String) -> Array:
 		_collect_exes(game_dir, 0, exes)
 		var best: String = _pick_best_exe(game_dir_name, exes)
 		if best != "":
-			results.append({
-				"title": game_dir_name,
-				"target": best,
-				"args": [],
-				"working_dir": "",
-				"source": "folder",
-				"created": 0,
-			})
+			(
+				results
+				. append(
+					{
+						"title": game_dir_name,
+						"target": best,
+						"args": [],
+						"working_dir": "",
+						"source": "folder",
+						"created": 0,
+					}
+				)
+			)
 	return results
 
 
@@ -217,7 +271,10 @@ func _collect_exes(path: String, depth: int, out: Array[String]) -> void:
 	if dir == null:
 		return
 	for file_name: String in dir.get_files():
-		if file_name.get_extension().to_lower() == "exe" and not _is_excluded_exe(file_name.to_lower()):
+		if (
+			file_name.get_extension().to_lower() == "exe"
+			and not _is_excluded_exe(file_name.to_lower())
+		):
 			out.append(path.path_join(file_name))
 	for sub_dir: String in dir.get_directories():
 		_collect_exes(path.path_join(sub_dir), depth + 1, out)
@@ -257,7 +314,7 @@ func _split_args(text: String) -> Array:
 	var current: String = ""
 	var in_quotes: bool = false
 	for character: String in text:
-		if character == "\"":
+		if character == '"':
 			in_quotes = not in_quotes
 		elif character == " " and not in_quotes:
 			if current != "":
@@ -283,6 +340,7 @@ func _letters_only(text: String) -> String:
 
 
 # --- Quay về luồng chính ---------------------------------------------------------
+
 
 func _on_search_done(results: Array) -> void:
 	WorkerThreadPool.wait_for_task_completion(_task)

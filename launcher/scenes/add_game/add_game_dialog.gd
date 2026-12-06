@@ -78,7 +78,8 @@ func close() -> void:
 	closed.emit()
 
 
-# Tên mặc định = tên thư mục chứa exe ("C:/Games/Age of Empires II/empires2.exe" -> "Age of Empires II").
+# Tên mặc định = tên thư mục chứa exe:
+#   "C:/Games/Age of Empires II/empires2.exe" -> "Age of Empires II"
 static func default_title(path: String) -> String:
 	var folder_name: String = path.get_base_dir().get_file()
 	if folder_name == "" or folder_name.ends_with(":"):
@@ -87,6 +88,7 @@ static func default_title(path: String) -> String:
 
 
 # --- Chuyển trang ----------------------------------------------------------------
+
 
 func _show_page(page: Page) -> void:
 	_choice_page.visible = page == Page.CHOICE
@@ -111,7 +113,9 @@ func _show_found() -> void:
 		_found_back_button.grab_focus()
 
 
-func _show_confirm(path: String, title: String, args: Array, working_dir: String, return_page: Page) -> void:
+func _show_confirm(
+	path: String, title: String, args: Array, working_dir: String, return_page: Page
+) -> void:
 	_selected_path = path.replace("\\", "/")
 	_selected_args = args
 	_selected_working_dir = working_dir
@@ -140,6 +144,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- Trang chọn cách thêm ----------------------------------------------------------
 
+
 func _on_find_pressed() -> void:
 	Sfx.play("select")
 	_clear_results()
@@ -166,6 +171,7 @@ func _on_disc_pressed() -> void:
 
 # --- Trang kết quả tìm kiếm ---------------------------------------------------------
 
+
 func _on_search_finished(results: Array) -> void:
 	if not visible or not _found_page.visible:
 		return  # người dùng đã rời trang trong lúc chờ
@@ -173,7 +179,7 @@ func _on_search_finished(results: Array) -> void:
 	_clear_results()
 	if results.is_empty():
 		_status_label.text = (
-			"No new programs found. Add your game folders to \"scan_folders\" in settings.json, "
+			'No new programs found. Add your game folders to "scan_folders" in settings.json, '
 			+ "or go back and choose an .exe file."
 		)
 		_found_back_button.grab_focus()
@@ -223,6 +229,7 @@ func _clear_results() -> void:
 
 # --- Trang xác nhận ----------------------------------------------------------------
 
+
 func _on_back_pressed() -> void:
 	Sfx.play("back")
 	match _confirm_return_page:
@@ -241,7 +248,9 @@ func _on_add_pressed() -> void:
 	if not FileAccess.file_exists(_selected_path):
 		_show_error("This file no longer exists.")
 		return
-	var entry: Dictionary = Library.add_game(title, _selected_path, _selected_args, _selected_working_dir)
+	var entry: Dictionary = Library.add_game(
+		title, _selected_path, _selected_args, _selected_working_dir
+	)
 	if entry.is_empty():
 		_show_error(Library.last_error)
 		return

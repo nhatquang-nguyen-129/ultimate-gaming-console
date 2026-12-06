@@ -7,7 +7,8 @@
 #      - đổi chữ gợi ý nút ("A Select" hay "Enter Select")
 #
 # Ghi chú cho người quen Python:
-# - Autoload giống một module Python được import sẵn ở mọi nơi: gọi InputMode.mode từ bất kỳ script nào.
+# - Autoload giống một module Python được import sẵn ở mọi nơi:
+#   gọi InputMode.mode từ bất kỳ script nào.
 # - "signal" giống một danh sách callback: nơi khác "connect" hàm của họ vào, ta "emit" thì
 #   tất cả hàm đó được gọi. Tương tự pattern observer.
 extends Node
@@ -28,6 +29,47 @@ const STICK_THRESHOLD: float = 0.5
 const MOUSE_MOVE_THRESHOLD: float = 2.0
 # Hover chuột chỉ có hiệu lực nếu chuột vừa di chuyển trong khoảng thời gian này (mili giây).
 const MOUSE_RECENT_MSEC: int = 150
+
+# Bảng gợi ý cho từng action. Mỗi mục: [hình dạng, chữ hoặc ký hiệu].
+#   "key"   : keycap bàn phím (khung viền, chữ bên trong)
+#   "round" : nút tròn trên tay cầm (nền sáng, chữ hoặc ký hiệu tối)
+#   "pill"  : nút dạng viên thuốc (LB, RB, View...)
+# Ký hiệu PlayStation ("cross", "circle", "square", "triangle") được ButtonGlyph TỰ VẼ bằng nét,
+# vì font Be Vietnam Pro không có các ký tự ✕ ○ □ △.
+const KEYBOARD_GLYPHS: Dictionary = {
+	"ui_accept": ["key", "Enter"],
+	"ui_cancel": ["key", "Esc"],
+	"options": ["key", "M"],
+	"favorite": ["key", "F"],
+	"tab_prev": ["key", "Q"],
+	"tab_next": ["key", "E"],
+	"eject": ["key", "T"],
+}
+const XBOX_GLYPHS: Dictionary = {
+	"ui_accept": ["round", "A"],
+	"ui_cancel": ["round", "B"],
+	"options": ["round", "X"],
+	"favorite": ["round", "Y"],
+	"tab_prev": ["pill", "LB"],
+	"tab_next": ["pill", "RB"],
+	"eject": ["pill", "View"],
+}
+const PLAYSTATION_GLYPHS: Dictionary = {
+	"ui_accept": ["round", "cross"],
+	"ui_cancel": ["round", "circle"],
+	"options": ["round", "square"],
+	"favorite": ["round", "triangle"],
+	"tab_prev": ["pill", "L1"],
+	"tab_next": ["pill", "R1"],
+	"eject": ["pill", "Share"],
+}
+# Tên đọc được của ký hiệu PlayStation, dùng khi phải ghi gợi ý ngay trong câu chữ.
+const PLAYSTATION_NAMES: Dictionary = {
+	"cross": "Cross",
+	"circle": "Circle",
+	"square": "Square",
+	"triangle": "Triangle",
+}
 
 var mode: Mode = Mode.KEYBOARD_MOUSE
 var pad_style: PadStyle = PadStyle.XBOX
@@ -65,35 +107,10 @@ func _input(event: InputEvent) -> void:
 # Chuột có vừa thật sự di chuyển không? Dùng để bỏ qua hover "giả": khi hàng tile cuộn
 # và trượt qua dưới con trỏ đang đứng yên, Godot vẫn báo mouse_entered.
 func mouse_recently_moved() -> bool:
-	return mode == Mode.KEYBOARD_MOUSE \
+	return (
+		mode == Mode.KEYBOARD_MOUSE
 		and Time.get_ticks_msec() - _last_mouse_motion_msec <= MOUSE_RECENT_MSEC
-
-
-# Bảng gợi ý cho từng action. Mỗi mục: [hình dạng, chữ hoặc ký hiệu].
-#   "key"   : keycap bàn phím (khung viền, chữ bên trong)
-#   "round" : nút tròn trên tay cầm (nền sáng, chữ hoặc ký hiệu tối)
-#   "pill"  : nút dạng viên thuốc (LB, RB, View...)
-# Ký hiệu PlayStation ("cross", "circle", "square", "triangle") được ButtonGlyph TỰ VẼ bằng nét,
-# vì font Be Vietnam Pro không có các ký tự ✕ ○ □ △.
-const KEYBOARD_GLYPHS: Dictionary = {
-	"ui_accept": ["key", "Enter"], "ui_cancel": ["key", "Esc"], "options": ["key", "M"],
-	"favorite": ["key", "F"], "tab_prev": ["key", "Q"], "tab_next": ["key", "E"],
-	"eject": ["key", "T"],
-}
-const XBOX_GLYPHS: Dictionary = {
-	"ui_accept": ["round", "A"], "ui_cancel": ["round", "B"], "options": ["round", "X"],
-	"favorite": ["round", "Y"], "tab_prev": ["pill", "LB"], "tab_next": ["pill", "RB"],
-	"eject": ["pill", "View"],
-}
-const PLAYSTATION_GLYPHS: Dictionary = {
-	"ui_accept": ["round", "cross"], "ui_cancel": ["round", "circle"], "options": ["round", "square"],
-	"favorite": ["round", "triangle"], "tab_prev": ["pill", "L1"], "tab_next": ["pill", "R1"],
-	"eject": ["pill", "Share"],
-}
-# Tên đọc được của ký hiệu PlayStation, dùng khi phải ghi gợi ý ngay trong câu chữ.
-const PLAYSTATION_NAMES: Dictionary = {
-	"cross": "Cross", "circle": "Circle", "square": "Square", "triangle": "Triangle",
-}
+	)
 
 
 # Hình dạng gợi ý của một action theo thiết bị đang dùng: {"shape": ..., "text": ...}.
@@ -139,8 +156,11 @@ func _set_mode(new_mode: Mode) -> void:
 func _update_pad_style(device: int) -> bool:
 	var joy_name: String = Input.get_joy_name(device).to_lower()
 	var is_ps: bool = (
-		joy_name.contains("ps4") or joy_name.contains("ps5") or joy_name.contains("playstation")
-		or joy_name.contains("dualsense") or joy_name.contains("dualshock")
+		joy_name.contains("ps4")
+		or joy_name.contains("ps5")
+		or joy_name.contains("playstation")
+		or joy_name.contains("dualsense")
+		or joy_name.contains("dualshock")
 		or joy_name.contains("sony")
 	)
 	var new_style: PadStyle = PadStyle.PLAYSTATION if is_ps else PadStyle.XBOX

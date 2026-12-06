@@ -1,7 +1,8 @@
 # Home — màn hình chính của launcher (CLAUDE.md mục 7.2).
 #
 # Bố cục (xem home.tscn):
-#   HeroBack/HeroFront : ảnh bìa 1920×1080 của game đang chọn, phủ toàn màn hình (2 lớp để crossfade)
+#   HeroBack/HeroFront : ảnh bìa 1920×1080 của game đang chọn, phủ toàn màn hình
+#                        (2 lớp chồng nhau để crossfade)
 #   TopBar             : tên launcher + 3 tab (Library / Recent / Favorites) + đồng hồ
 #   InfoBox            : dòng phụ, tên game rất to, chip, "Played…", nút Play / Options / ♥
 #   GameRow/Track      : hàng tile 16:9 ở cuối màn hình, tile đang chọn luôn nằm bên trái
@@ -23,6 +24,8 @@
 #   vòng sáng ActionHighlight), để một lần bấm A không bị Godot và Home xử lý 2 lần.
 extends Control
 
+enum Zone { ROW, ACTIONS }
+
 const GAME_TILE_SCENE: PackedScene = preload("res://scenes/components/game_tile.tscn")
 
 # Kích thước tile 16:9 (pixel, theo khung chuẩn 1920×1080)
@@ -43,8 +46,6 @@ const TABS: Array[Dictionary] = [
 ]
 const ACCENT_COLORS: Array = [Color("#3dd6f5"), Color("#06202b")]
 const NEUTRAL_COLORS: Array = [Color("#3a4a63"), Color("#0b0f17")]
-
-enum Zone { ROW, ACTIONS }
 
 var _tab_index: int = 0
 var _zone: Zone = Zone.ROW
@@ -71,7 +72,8 @@ var _ignore_input_until_frame: int = -1
 @onready var _clock_label: Label = $TopBar/ClockLabel
 @onready var _meta_label: Label = $InfoBox/MetaLabel
 @onready var _title_label: Label = $InfoBox/TitleLabel
-@onready var _chips: Array[Label] = [$InfoBox/Chips/Chip1, $InfoBox/Chips/Chip2, $InfoBox/Chips/Chip3]
+@onready
+var _chips: Array[Label] = [$InfoBox/Chips/Chip1, $InfoBox/Chips/Chip2, $InfoBox/Chips/Chip3]
 @onready var _played_label: Label = $InfoBox/PlayedLabel
 @onready var _play_button: Button = $InfoBox/Actions/PlayButton
 @onready var _options_button: Button = $InfoBox/Actions/OptionsButton
@@ -163,6 +165,7 @@ func _can_handle_input() -> bool:
 
 # --- Dựng hàng game của tab hiện tại -------------------------------------------------
 
+
 # select_id: id muốn chọn sau khi dựng. Không tìm thấy thì chọn vị trí fallback_index.
 func _rebuild(select_id: String, fallback_index: int) -> void:
 	for tile: GameTile in _tiles:
@@ -173,12 +176,17 @@ func _rebuild(select_id: String, fallback_index: int) -> void:
 
 	var tab_id: String = TABS[_tab_index]["id"]
 	for game: Dictionary in Library.get_games(tab_id):
-		_items.append({
-			"kind": "game",
-			"id": game["id"],
-			"title": game["title"],
-			"colors": Artwork.colors_for(game["id"]),
-		})
+		(
+			_items
+			. append(
+				{
+					"kind": "game",
+					"id": game["id"],
+					"title": game["title"],
+					"colors": Artwork.colors_for(game["id"]),
+				}
+			)
+		)
 	if tab_id == "library":
 		_items.append({"kind": "add", "id": "_add", "title": "Add Game", "colors": ACCENT_COLORS})
 
@@ -215,6 +223,7 @@ func _apply_thumb(tile: GameTile) -> void:
 
 
 # --- Điều hướng ------------------------------------------------------------------
+
 
 func _handle_direction(delta: float) -> void:
 	var dir := Vector2i.ZERO
@@ -294,6 +303,7 @@ func _select_tab(new_tab: int) -> void:
 
 # --- Hành động -------------------------------------------------------------------
 
+
 func _activate_current() -> void:
 	var item: Dictionary = _current_item()
 	if item.is_empty():
@@ -366,6 +376,7 @@ func _toggle_favorite() -> void:
 
 # --- Cập nhật hiển thị -----------------------------------------------------------
 
+
 func _refresh(animate: bool) -> void:
 	_layout_row(animate)
 	_update_info()
@@ -418,16 +429,20 @@ func _update_info() -> void:
 		var launch_info: Dictionary = game.get("launch", {})
 		var target: String = str(launch_info.get("target", ""))
 		var is_uri: bool = launch_info.get("kind") == "uri"
-		var source: String = target.get_slice("://", 0).to_upper() if is_uri else target.get_file().to_upper()
+		var source: String = (
+			target.get_slice("://", 0).to_upper() if is_uri else target.get_file().to_upper()
+		)
 		var added: String = str(game.get("added_at", "")).get_slice("T", 0)
 		_meta_label.text = "%s   ·   ADDED %s" % [source, added]
 		_title_label.text = game["title"]
 		var plays: int = int(game.get("play_count", 0))
-		_set_chips([
-			"LINK" if is_uri else "EXE",
-			("%d PLAY" % plays if plays == 1 else "%d PLAYS" % plays) if plays > 0 else "",
-			"FAVORITE" if game.get("favorite", false) else "",
-		])
+		_set_chips(
+			[
+				"LINK" if is_uri else "EXE",
+				("%d PLAY" % plays if plays == 1 else "%d PLAYS" % plays) if plays > 0 else "",
+				"FAVORITE" if game.get("favorite", false) else "",
+			]
+		)
 		var played: String = _last_played_text(game.get("last_played"))
 		var play_time: int = int(game.get("play_time", 0))
 		if play_time > 0:
@@ -447,7 +462,9 @@ func _update_info() -> void:
 		_title_label.text = "Nothing here yet"
 		_set_chips([])
 		if tab_id == "favorites":
-			_played_label.text = "Press %s on a game to add it to your favorites" % InputMode.prompt_for("favorite")
+			_played_label.text = (
+				"Press %s on a game to add it to your favorites" % InputMode.prompt_for("favorite")
+			)
 		else:
 			_played_label.text = "Games you play will show up here"
 
@@ -597,6 +614,7 @@ func _current_id() -> String:
 
 # --- Xử lý signal từ autoload / dialog -----------------------------------------------
 
+
 func _on_input_mode_changed(_mode: int) -> void:
 	_update_prompts()
 	_update_info()
@@ -648,6 +666,7 @@ func _on_files_dropped(files: PackedStringArray) -> void:
 
 
 # --- Xử lý chuột --------------------------------------------------------------------
+
 
 func _on_tile_hovered(tile: GameTile) -> void:
 	# Chỉ nhận hover khi chuột thật sự di chuyển (xem InputMode.mouse_recently_moved).

@@ -41,14 +41,21 @@ func load_library() -> void:
 		return
 	for entry: Variant in parsed["games"]:
 		# Bỏ qua entry hỏng thay vì làm crash launcher.
-		if entry is Dictionary and entry.has("id") and entry.has("title") and entry.get("launch") is Dictionary:
+		if (
+			entry is Dictionary
+			and entry.has("id")
+			and entry.has("title")
+			and entry.get("launch") is Dictionary
+		):
 			games.append(entry)
 		else:
 			push_warning("Library: bỏ qua một entry không hợp lệ: %s" % str(entry))
 
 
 func save_library() -> bool:
-	var error: Error = JsonFile.write(library_file(), {"format_version": FORMAT_VERSION, "games": games})
+	var error: Error = JsonFile.write(
+		library_file(), {"format_version": FORMAT_VERSION, "games": games}
+	)
 	if error != OK:
 		last_error = "Could not save the library (error %d)" % error
 		push_warning(last_error)
@@ -115,13 +122,16 @@ func find_game(game_id: String) -> Dictionary:
 
 
 # Thêm game mới. Trả về entry vừa tạo, hoặc {} nếu lưu thất bại (xem last_error).
-func add_game(title: String, target: String, args: Array = [], working_dir: String = "") -> Dictionary:
+func add_game(
+	title: String, target: String, args: Array = [], working_dir: String = ""
+) -> Dictionary:
 	title = title.strip_edges()
 	var is_uri: bool = target.contains("://") and not target.begins_with("file://")
 	var entry: Dictionary = {
 		"id": _unique_id(title),
 		"title": title,
-		"launch": {
+		"launch":
+		{
 			"kind": "uri" if is_uri else "exe",
 			"target": target.replace("\\", "/"),
 			"args": args,
@@ -231,7 +241,9 @@ func _title_before(a: Dictionary, b: Dictionary) -> bool:
 func _unique_id(title: String) -> String:
 	var regex := RegEx.new()
 	regex.compile("[^a-z0-9]+")
-	var base: String = regex.sub(title.to_lower(), "-", true).strip_edges().trim_prefix("-").trim_suffix("-")
+	var base: String = (
+		regex.sub(title.to_lower(), "-", true).strip_edges().trim_prefix("-").trim_suffix("-")
+	)
 	if base == "":
 		base = "game"
 	var candidate: String = base

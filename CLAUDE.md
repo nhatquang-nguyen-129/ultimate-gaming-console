@@ -350,7 +350,7 @@ gdlint launcher/scripts launcher/scenes
 - Viết bằng **tiếng Anh**, gồm **đúng một câu**.
 - Ghi **chính xác thay đổi của từng file** trong commit, không ghi chung chung kiểu "Updated files" hay "Fixed bugs".
 - **Không dùng dấu câu để nối ý**: không phẩy, không chấm, không chấm phẩy, không gạch ngang, không hai chấm. Chỉ nối bằng từ: `and`, `with`, `or`, `to`, `for`, `in`… Dấu chấm và `/` **nằm trong tên file hay đường dẫn** (ví dụ `home.gd`, `launcher/project.godot`) thì được giữ vì là một phần của tên.
-- **Viết hoa từ đầu tiên**, động từ chia ở **thì quá khứ**: `Added`, `Changed`, `Removed`, `Fixed`, `Renamed`, `Moved`…
+- **Viết hoa từ đầu tiên**, câu **bắt đầu bằng một động từ chia ở thì quá khứ** đúng với thay đổi chính: `Added`, `Changed`, `Removed`, `Fixed`, `Renamed`, `Moved`, `Reformatted`, `Rebuilt`… Không phải lúc nào cũng là `Added`: sửa lỗi thì `Fixed`, chỉ định dạng lại thì `Reformatted`… Các vế sau trong câu cũng dùng động từ quá khứ phù hợp với từng file.
 - Ví dụ đúng:
   `Added the Library autoload in library.gd with load and save of library.json and registered it as an autoload in project.godot`
 - Ví dụ sai: `Update library, fix bugs.` (chung chung, sai thì, có dấu phẩy và dấu chấm)

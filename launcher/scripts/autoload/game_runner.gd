@@ -4,7 +4,8 @@
 #             rồi cứ POLL_INTERVAL giây hỏi tasklist xem tiến trình còn sống không.
 # kind "uri": mở bằng OS.shell_open (ví dụ steam://rungameid/...). Không theo dõi được.
 #
-# Gọi PowerShell mất khoảng nửa giây đến một giây, nên chạy trong luồng phụ để giao diện không bị đứng.
+# Gọi PowerShell mất khoảng nửa giây đến một giây, nên chạy trong luồng phụ
+# để giao diện không bị đứng.
 #
 # Signal:
 #   game_started(game_id)          game đã chạy, launcher thu nhỏ
@@ -59,7 +60,7 @@ func launch(game: Dictionary) -> void:
 		Library.mark_played(game_id)
 		return
 	if kind != "exe":
-		launch_failed.emit(game_id, "Unknown launch type \"%s\"" % kind)
+		launch_failed.emit(game_id, 'Unknown launch type "%s"' % kind)
 		return
 	if not FileAccess.file_exists(target):
 		launch_failed.emit(game_id, "Game file not found: %s" % target)
@@ -79,18 +80,20 @@ func launch(game: Dictionary) -> void:
 
 # --- Khởi chạy -------------------------------------------------------------------
 
+
 # Tạo lệnh PowerShell, ví dụ:
 #   (Start-Process -FilePath 'C:\Games\X\x.exe' -WorkingDirectory 'C:\Games\X' -PassThru).Id
 func _build_start_command(target: String, working_dir: String, args: Array) -> String:
-	var command: String = "(Start-Process -FilePath %s -WorkingDirectory %s -PassThru" % [
-		_ps_quote(target.replace("/", "\\")), _ps_quote(working_dir.replace("/", "\\"))
-	]
+	var command: String = (
+		"(Start-Process -FilePath %s -WorkingDirectory %s -PassThru"
+		% [_ps_quote(target.replace("/", "\\")), _ps_quote(working_dir.replace("/", "\\"))]
+	)
 	if not args.is_empty():
 		var parts := PackedStringArray()
 		for arg: Variant in args:
 			var text: String = str(arg)
 			if text.contains(" "):
-				text = "\"%s\"" % text  # tham số có dấu cách phải bọc ngoặc kép
+				text = '"%s"' % text  # tham số có dấu cách phải bọc ngoặc kép
 			parts.append(_ps_quote(text))
 		command += " -ArgumentList " + ",".join(parts)
 	return command + ").Id"
@@ -121,7 +124,10 @@ func _on_launch_result(exit_code: int, text: String) -> void:
 		push_warning("GameRunner: không chạy được game (mã %d): %s" % [exit_code, text])
 		var message: String = "Could not start the game"
 		if text.to_lower().contains("elevation"):
-			message = "This game needs administrator rights. Set it to run as administrator or start the launcher as administrator."
+			message = (
+				"This game needs administrator rights. "
+				+ "Set it to run as administrator or start the launcher as administrator."
+			)
 		var failed_id: String = current_game_id
 		current_game_id = ""
 		launch_failed.emit(failed_id, message)
@@ -139,6 +145,7 @@ func _on_launch_result(exit_code: int, text: String) -> void:
 
 # --- Theo dõi tiến trình -----------------------------------------------------------
 
+
 func _on_poll_timer() -> void:
 	if _poll_task != -1:
 		return  # lần kiểm tra trước chưa xong
@@ -147,7 +154,7 @@ func _on_poll_timer() -> void:
 
 func _poll_in_thread(pid: int, wait_process: String) -> void:
 	# Trong kết quả CSV của tasklist, PID nằm trong ngoặc kép: "game.exe","1234",...
-	var pid_alive: bool = _tasklist_contains(["/FI", "PID eq %d" % pid], "\"%d\"" % pid)
+	var pid_alive: bool = _tasklist_contains(["/FI", "PID eq %d" % pid], '"%d"' % pid)
 	var wait_alive: bool = false
 	if wait_process != "":
 		wait_alive = _tasklist_contains(["/FI", "IMAGENAME eq %s" % wait_process], wait_process)
@@ -188,6 +195,7 @@ func _finish_game() -> void:
 
 
 # --- Thu nhỏ / khôi phục launcher ---------------------------------------------------
+
 
 func _enter_game_mode() -> void:
 	var window: Window = get_window()

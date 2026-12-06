@@ -31,7 +31,8 @@ var _game_title: String = ""
 @onready var _rename_back_button: Button = $Center/Panel/VBox/RenamePage/Buttons/BackButton
 @onready var _remove_page: VBoxContainer = $Center/Panel/VBox/RemovePage
 @onready var _question: Label = $Center/Panel/VBox/RemovePage/Question
-@onready var _confirm_remove_button: Button = $Center/Panel/VBox/RemovePage/Buttons/ConfirmRemoveButton
+@onready
+var _confirm_remove_button: Button = $Center/Panel/VBox/RemovePage/Buttons/ConfirmRemoveButton
 @onready var _keep_button: Button = $Center/Panel/VBox/RemovePage/Buttons/KeepButton
 @onready var _error_label: Label = $Center/Panel/VBox/ErrorLabel
 
@@ -126,7 +127,9 @@ func _on_save_pressed() -> void:
 		_back_to_menu()
 		return
 	if not Library.rename_game(_game_id, new_title):
-		_show_error(Library.last_error if Library.last_error != "" else "Could not rename the game.")
+		_show_error(
+			Library.last_error if Library.last_error != "" else "Could not rename the game."
+		)
 		return
 	Sfx.play("select")
 	_game_title = new_title
@@ -136,7 +139,9 @@ func _on_save_pressed() -> void:
 
 func _on_confirm_remove_pressed() -> void:
 	if not Library.remove_game(_game_id):
-		_show_error(Library.last_error if Library.last_error != "" else "Could not remove the game.")
+		_show_error(
+			Library.last_error if Library.last_error != "" else "Could not remove the game."
+		)
 		return
 	Sfx.play("back")
 	close()

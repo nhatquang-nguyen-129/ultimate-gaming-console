@@ -3,7 +3,8 @@
 # Cách dùng ở bất kỳ script nào:  Sfx.play("move")
 #
 # Ghi chú cho người quen Python:
-# - preload() nạp file lúc biên dịch script (giống import ở đầu file). File phải nằm trong project (res://).
+# - preload() nạp file lúc biên dịch script (giống import ở đầu file).
+#   File phải nằm trong project (res://).
 # - AudioStreamPlayer là một node phát âm thanh. Ta tạo sẵn mỗi âm một node rồi gọi .play().
 extends Node
 

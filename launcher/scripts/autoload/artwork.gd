@@ -10,7 +10,8 @@
 # Xong thì phát signal art_loaded. Không có ảnh thì dùng ảnh dải màu sinh tự động.
 #
 # Cách dùng:
-#   if Artwork.has_cached(id, "thumb"): tex = Artwork.get_cached(id, "thumb")   # null = không có ảnh
+#   if Artwork.has_cached(id, "thumb"):
+#       tex = Artwork.get_cached(id, "thumb")   # null = không có ảnh
 #   else: Artwork.request(id, "thumb")   # rồi chờ signal art_loaded
 #
 # Ghi chú cho người quen Python: WorkerThreadPool giống concurrent.futures.ThreadPoolExecutor.
@@ -30,9 +31,15 @@ const MAX_FULL_CACHED: int = 8
 
 # Các cặp màu (sáng, tối) cho ảnh tự sinh khi game chưa có ảnh.
 const PALETTE: Array = [
-	["#ff3d81", "#2a0845"], ["#4fc3f7", "#0d1b3d"], ["#ffb74d", "#3e1f0d"],
-	["#b3e5fc", "#1a3a52"], ["#ffd54f", "#6d3a00"], ["#26c6da", "#002a3a"],
-	["#aed581", "#1b3d1f"], ["#e57373", "#2b0f0f"], ["#ba68c8", "#1a0a2e"],
+	["#ff3d81", "#2a0845"],
+	["#4fc3f7", "#0d1b3d"],
+	["#ffb74d", "#3e1f0d"],
+	["#b3e5fc", "#1a3a52"],
+	["#ffd54f", "#6d3a00"],
+	["#26c6da", "#002a3a"],
+	["#aed581", "#1b3d1f"],
+	["#e57373", "#2b0f0f"],
+	["#ba68c8", "#1a0a2e"],
 	["#80cbc4", "#0f2b2a"],
 ]
 
@@ -104,6 +111,7 @@ func make_gradient(colors: Array, radial: bool) -> Texture2D:
 
 # --- Chạy trong luồng phụ: chỉ xử lý Image, không đụng node ----------------------
 
+
 func _load_in_thread(key: String, game_id: String, size: String, path: String) -> void:
 	var image := Image.new()
 	if image.load(path) != OK:
@@ -123,6 +131,7 @@ func _fit_inside(image: Image, max_size: Vector2i) -> void:
 
 
 # --- Quay về luồng chính ---------------------------------------------------------
+
 
 func _on_loaded(key: String, game_id: String, size: String, image: Image) -> void:
 	if _tasks.has(key):

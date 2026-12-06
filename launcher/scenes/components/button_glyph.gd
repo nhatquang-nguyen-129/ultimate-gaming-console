@@ -1,4 +1,5 @@
-# ButtonGlyph — biểu tượng của MỘT nút (keycap "Enter", nút tròn "A", hình ✕ của tay PS, viên "LB"...).
+# ButtonGlyph — biểu tượng của MỘT nút
+# (keycap "Enter", nút tròn "A", hình ✕ của tay PS, viên "LB"...).
 #
 # Chỉ cần đặt `action` (ví dụ "ui_accept"). Biểu tượng TỰ ĐỔI ngay khi người dùng chuyển
 # giữa chuột/phím và gamepad, hoặc giữa tay Xbox và tay PlayStation: nó nghe signal
@@ -7,7 +8,8 @@
 # Ghi chú cho người quen Python:
 # - Node này không có file .tscn và không có node con: nó TỰ VẼ trong _draw()
 #   (giống vẽ lên canvas bằng Pillow ImageDraw). Mỗi khi gọi queue_redraw(), Godot gọi lại _draw().
-# - "@export" làm biến hiện ra trong Inspector của editor, và đặt được giá trị ngay trong file .tscn.
+# - "@export" làm biến hiện ra trong Inspector của editor,
+#   và đặt được giá trị ngay trong file .tscn.
 # - "set = _set_action" là setter: gán button_glyph.action = "x" sẽ chạy hàm _set_action
 #   (giống @property.setter trong Python).
 class_name ButtonGlyph
@@ -58,7 +60,9 @@ func _refresh() -> void:
 	_font_size = int(glyph_height * (0.5 if _text.length() <= 2 else 0.42))
 	var width: float = glyph_height
 	if _shape != "round":
-		var text_width: float = FONT.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size).x
+		var text_width: float = (
+			FONT.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size).x
+		)
 		width = maxf(glyph_height, text_width + glyph_height * 0.7)
 	# custom_minimum_size báo cho container cha (HBoxContainer) biết node cần bao nhiêu chỗ.
 	custom_minimum_size = Vector2(ceilf(width), glyph_height)
@@ -97,14 +101,21 @@ func _draw_ps_symbol(center: Vector2, r: float) -> bool:
 			draw_arc(center, r, 0.0, TAU, 32, PAD_INK, width, true)
 		"square":
 			var side: float = r * 1.7
-			draw_rect(Rect2(center - Vector2(side, side) / 2.0, Vector2(side, side)), PAD_INK, false, width)
+			draw_rect(
+				Rect2(center - Vector2(side, side) / 2.0, Vector2(side, side)),
+				PAD_INK,
+				false,
+				width
+			)
 		"triangle":
-			var points := PackedVector2Array([
-				center + Vector2(0, -r * 1.05),
-				center + Vector2(r * 1.1, r * 0.8),
-				center + Vector2(-r * 1.1, r * 0.8),
-				center + Vector2(0, -r * 1.05),
-			])
+			var points := PackedVector2Array(
+				[
+					center + Vector2(0, -r * 1.05),
+					center + Vector2(r * 1.1, r * 0.8),
+					center + Vector2(-r * 1.1, r * 0.8),
+					center + Vector2(0, -r * 1.05),
+				]
+			)
 			draw_polyline(points, PAD_INK, width, true)
 		_:
 			return false
