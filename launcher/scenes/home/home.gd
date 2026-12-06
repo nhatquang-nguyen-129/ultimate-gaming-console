@@ -105,6 +105,10 @@ func _ready() -> void:
 	InputMode.input_mode_changed.connect(_on_input_mode_changed)
 	Library.library_changed.connect(_on_library_changed)
 	Artwork.art_loaded.connect(_on_art_loaded)
+	Artwork.cover_changed.connect(_on_cover_changed)
+	Artwork.cover_failed.connect(
+		func(_id: String, message: String) -> void: _toast.show_message(message)
+	)
 	GameRunner.game_exited.connect(_on_game_exited)
 	GameRunner.launch_failed.connect(_on_launch_failed)
 	DiscWatcher.disc_inserted.connect(_on_disc_inserted)
@@ -434,17 +438,14 @@ func _update_info() -> void:
 		var game: Dictionary = Library.find_game(item["id"])
 		var launch_info: Dictionary = game.get("launch", {})
 		var target: String = str(launch_info.get("target", ""))
-		var is_uri: bool = launch_info.get("kind") == "uri"
-		var source: String = (
-			target.get_slice("://", 0).to_upper() if is_uri else target.get_file().to_upper()
-		)
+		var source: String = target.get_file().to_upper()
 		var added: String = str(game.get("added_at", "")).get_slice("T", 0)
 		_meta_label.text = "%s   ·   ADDED %s" % [source, added]
 		_title_label.text = game["title"]
 		var plays: int = int(game.get("play_count", 0))
 		_set_chips(
 			[
-				"LINK" if is_uri else "EXE",
+				"EXE",
 				("%d PLAY" % plays if plays == 1 else "%d PLAYS" % plays) if plays > 0 else "",
 				"FAVORITE" if game.get("favorite", false) else "",
 			]
@@ -660,6 +661,13 @@ func _on_art_loaded(game_id: String, size: String, texture: Texture2D) -> void:
 		_update_hero(true)
 
 
+# Ảnh bìa của một game vừa đổi: dựng lại hàng tile (nạp lại ảnh) và vẽ lại ảnh nền.
+func _on_cover_changed(_game_id: String, message: String) -> void:
+	_shown_hero_key = ""  # bắt buộc vẽ lại ảnh nền dù khóa "id/full" trùng với ảnh cũ
+	_rebuild(_current_id(), _index)
+	_toast.show_message(message)
+
+
 func _on_disc_inserted(drive: String, label: String) -> void:
 	_update_disc_indicator()
 	# Đang mở dialog (ví dụ đang ở trang cài từ đĩa) thì dialog tự xử lý, Home không báo thêm.
@@ -699,7 +707,10 @@ func _on_files_dropped(files: PackedStringArray) -> void:
 		if path.get_extension().to_lower() == "exe":
 			_add_dialog.open_with_exe(path)
 			return
-	_toast.show_message("Drop an .exe file to add a game")
+		if Artwork.is_image_file(path):
+			_drop_artwork(path)
+			return
+	_toast.show_message("Drop an .exe file to add a game, or an image to set the artwork")
 
 
 # --- Xử lý chuột --------------------------------------------------------------------
@@ -744,3 +755,15 @@ func _on_action_hovered(button: Button) -> void:
 		_action_index = new_index
 		_update_prompts()
 		_update_action_highlight()
+
+
+# Kéo thả ảnh vào cửa sổ: đặt làm ảnh bìa cho game đang chọn.
+func _drop_artwork(path: String) -> void:
+	if _add_dialog.visible:
+		return
+	var item: Dictionary = _current_item()
+	if item.get("kind") != "game":
+		_toast.show_message("Select a game first, then drop the image on the window")
+		return
+	_toast.show_message("Updating artwork for %s…" % item["title"])
+	Artwork.set_cover_from_file(item["id"], path)

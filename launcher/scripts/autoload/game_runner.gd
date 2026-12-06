@@ -1,8 +1,7 @@
 # GameRunner — autoload chạy game và theo dõi đến khi game thoát (CLAUDE.md mục 5.5).
 #
-# kind "exe": chạy qua PowerShell Start-Process để đặt được thư mục làm việc và lấy PID,
-#             rồi cứ POLL_INTERVAL giây hỏi tasklist xem tiến trình còn sống không.
-# kind "uri": mở bằng OS.shell_open (ví dụ steam://rungameid/...). Không theo dõi được.
+# Game là một file .exe: chạy qua PowerShell Start-Process để đặt được thư mục làm việc
+# và lấy PID, rồi cứ POLL_INTERVAL giây hỏi tasklist xem tiến trình còn sống không.
 #
 # Gọi PowerShell mất khoảng nửa giây đến một giây, nên chạy trong luồng phụ
 # để giao diện không bị đứng.
@@ -53,14 +52,11 @@ func launch(game: Dictionary) -> void:
 	var kind: String = str(launch_info.get("kind", "exe"))
 	var target: String = str(launch_info.get("target", ""))
 
-	if kind == "uri":
-		if OS.shell_open(target) != OK:
-			launch_failed.emit(game_id, "Could not open %s" % target)
-			return
-		Library.mark_played(game_id)
-		return
 	if kind != "exe":
-		launch_failed.emit(game_id, 'Unknown launch type "%s"' % kind)
+		# Entry cũ không trỏ tới file .exe (launcher chỉ chạy file .exe).
+		launch_failed.emit(
+			game_id, "This entry is not an .exe file. Remove it and add the game's .exe file."
+		)
 		return
 	if not FileAccess.file_exists(target):
 		launch_failed.emit(game_id, "Game file not found: %s" % target)

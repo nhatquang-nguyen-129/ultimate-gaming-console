@@ -1,6 +1,6 @@
 # Library — autoload quản lý library.json: danh sách game trong thư viện (CLAUDE.md mục 6.2).
 #
-# Launcher KHÔNG chép hay sửa file game. Mỗi entry chỉ trỏ tới file .exe (hoặc URI).
+# Launcher KHÔNG chép hay sửa file game. Mỗi entry chỉ trỏ tới một file .exe.
 # Thư mục <thư viện>/games/<id>/art/ chỉ chứa ảnh của game.
 #
 # Cách dùng:
@@ -126,13 +126,12 @@ func add_game(
 	title: String, target: String, args: Array = [], working_dir: String = ""
 ) -> Dictionary:
 	title = title.strip_edges()
-	var is_uri: bool = target.contains("://") and not target.begins_with("file://")
 	var entry: Dictionary = {
 		"id": _unique_id(title),
 		"title": title,
 		"launch":
 		{
-			"kind": "uri" if is_uri else "exe",
+			"kind": "exe",  # hiện chỉ có kiểu "exe"; giữ trường này để mở rộng về sau
 			"target": target.replace("\\", "/"),
 			"args": args,
 			"working_dir": working_dir,

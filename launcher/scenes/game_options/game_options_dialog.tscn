@@ -84,6 +84,11 @@ layout_mode = 2
 text = "Rename"
 alignment = 0
 
+[node name="ArtworkButton" type="Button" parent="Center/Panel/VBox/MenuPage"]
+layout_mode = 2
+text = "Change Artwork"
+alignment = 0
+
 [node name="RemoveButton" type="Button" parent="Center/Panel/VBox/MenuPage"]
 layout_mode = 2
 text = "Remove from Library"
@@ -121,6 +126,44 @@ text = "Save"
 [node name="BackButton" type="Button" parent="Center/Panel/VBox/RenamePage/Buttons"]
 layout_mode = 2
 text = "Back"
+
+[node name="ArtPage" type="VBoxContainer" parent="Center/Panel/VBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="ArtInfo" type="Label" parent="Center/Panel/VBox/ArtPage"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.73, 0.8, 1)
+theme_override_font_sizes/font_size = 18
+text = "Use a 16:9 image, ideally 1920×1080. It is shown on the tile and as the background. You can also drag an image onto the launcher window."
+autowrap_mode = 3
+
+[node name="ChooseImageButton" type="Button" parent="Center/Panel/VBox/ArtPage"]
+layout_mode = 2
+text = "Choose an image file"
+alignment = 0
+
+[node name="OpenArtFolderButton" type="Button" parent="Center/Panel/VBox/ArtPage"]
+layout_mode = 2
+text = "Open artwork folder"
+alignment = 0
+
+[node name="ReloadArtButton" type="Button" parent="Center/Panel/VBox/ArtPage"]
+layout_mode = 2
+text = "Reload artwork"
+alignment = 0
+
+[node name="DefaultArtButton" type="Button" parent="Center/Panel/VBox/ArtPage"]
+layout_mode = 2
+text = "Use default artwork"
+alignment = 0
+
+[node name="ArtBackButton" type="Button" parent="Center/Panel/VBox/ArtPage"]
+layout_mode = 2
+text = "Back"
+alignment = 0
 
 [node name="RemovePage" type="VBoxContainer" parent="Center/Panel/VBox"]
 visible = false
@@ -170,3 +213,11 @@ script = ExtResource("3_prompts")
 fixed_prompts = PackedStringArray("ui_accept:Select", "ui_cancel:Back")
 font_size = 18
 glyph_height = 28.0
+
+[node name="ImageDialog" type="FileDialog" parent="."]
+title = "Choose an image for the game"
+ok_button_text = "Open"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.jpg, *.jpeg, *.png, *.webp, *.bmp, *.tga ; Images")
+use_native_dialog = true

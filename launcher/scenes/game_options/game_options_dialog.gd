@@ -1,8 +1,10 @@
 # GameOptionsDialog — menu tùy chọn của một game, mở bằng nút Y / phím M / click phải trên tile.
 #
-# Ba trang:
-#   MenuPage   : Play / Rename / Remove from Library / Close
+# Bốn trang:
+#   MenuPage   : Play / Rename / Change Artwork / Remove from Library / Close
 #   RenamePage : ô sửa tên + Save / Back
+#   ArtPage    : chọn file ảnh / mở thư mục ảnh / nạp lại / dùng ảnh mặc định / Back
+#                (gọi thẳng Artwork; Artwork phát cover_changed và Home tự vẽ lại + hiện toast)
 #   RemovePage : hỏi xác nhận gỡ game + Remove / Keep (focus mặc định ở "Keep" cho an toàn)
 #
 # "Remove from Library" chỉ gỡ game khỏi launcher, KHÔNG xóa file game (xem Library.remove_game).
@@ -23,6 +25,7 @@ var _game_title: String = ""
 @onready var _menu_page: VBoxContainer = $Center/Panel/VBox/MenuPage
 @onready var _play_button: Button = $Center/Panel/VBox/MenuPage/PlayButton
 @onready var _rename_button: Button = $Center/Panel/VBox/MenuPage/RenameButton
+@onready var _artwork_button: Button = $Center/Panel/VBox/MenuPage/ArtworkButton
 @onready var _remove_button: Button = $Center/Panel/VBox/MenuPage/RemoveButton
 @onready var _close_button: Button = $Center/Panel/VBox/MenuPage/CloseButton
 @onready var _rename_page: VBoxContainer = $Center/Panel/VBox/RenamePage
@@ -34,13 +37,27 @@ var _game_title: String = ""
 @onready
 var _confirm_remove_button: Button = $Center/Panel/VBox/RemovePage/Buttons/ConfirmRemoveButton
 @onready var _keep_button: Button = $Center/Panel/VBox/RemovePage/Buttons/KeepButton
+@onready var _art_page: VBoxContainer = $Center/Panel/VBox/ArtPage
+@onready var _choose_image_button: Button = $Center/Panel/VBox/ArtPage/ChooseImageButton
+@onready var _open_art_folder_button: Button = $Center/Panel/VBox/ArtPage/OpenArtFolderButton
+@onready var _reload_art_button: Button = $Center/Panel/VBox/ArtPage/ReloadArtButton
+@onready var _default_art_button: Button = $Center/Panel/VBox/ArtPage/DefaultArtButton
+@onready var _art_back_button: Button = $Center/Panel/VBox/ArtPage/ArtBackButton
 @onready var _error_label: Label = $Center/Panel/VBox/ErrorLabel
+@onready var _image_dialog: FileDialog = $ImageDialog
 
 
 func _ready() -> void:
 	_play_button.pressed.connect(_on_play_pressed)
 	_rename_button.pressed.connect(_show_rename)
+	_artwork_button.pressed.connect(_show_artwork)
 	_remove_button.pressed.connect(_show_remove)
+	_choose_image_button.pressed.connect(_on_choose_image_pressed)
+	_open_art_folder_button.pressed.connect(_on_open_art_folder_pressed)
+	_reload_art_button.pressed.connect(_on_art_action.bind("reload"))
+	_default_art_button.pressed.connect(_on_art_action.bind("default"))
+	_art_back_button.pressed.connect(_back_to_menu)
+	_image_dialog.file_selected.connect(_on_image_selected)
 	_close_button.pressed.connect(close)
 	_save_button.pressed.connect(_on_save_pressed)
 	_rename_back_button.pressed.connect(_back_to_menu)
@@ -70,6 +87,7 @@ func _show_menu(focus_button: Button) -> void:
 	_menu_page.visible = true
 	_rename_page.visible = false
 	_remove_page.visible = false
+	_art_page.visible = false
 	_error_label.visible = false
 	focus_button.grab_focus()
 
@@ -95,9 +113,24 @@ func _show_remove() -> void:
 	_keep_button.grab_focus()  # mặc định "Keep" để lỡ bấm nhầm cũng không mất gì
 
 
+func _show_artwork() -> void:
+	Sfx.play("select")
+	_heading.text = "Change Artwork"
+	_menu_page.visible = false
+	_art_page.visible = true
+	_error_label.visible = false
+	# Chưa có ảnh thì không cần nút "Use default artwork".
+	_default_art_button.visible = Artwork.find_cover_file(_game_id) != ""
+	_choose_image_button.grab_focus()
+
+
 func _back_to_menu() -> void:
 	Sfx.play("back")
-	var focus_button: Button = _rename_button if _rename_page.visible else _remove_button
+	var focus_button: Button = _remove_button
+	if _rename_page.visible:
+		focus_button = _rename_button
+	elif _art_page.visible:
+		focus_button = _artwork_button
 	_show_menu(focus_button)
 
 
@@ -146,6 +179,38 @@ func _on_confirm_remove_pressed() -> void:
 	Sfx.play("back")
 	close()
 	game_removed.emit(_game_title)
+
+
+# --- Trang ảnh -------------------------------------------------------------------
+
+
+# Hộp thoại chọn file của Windows (use_native_dialog = true trong .tscn). Cần chuột.
+func _on_choose_image_pressed() -> void:
+	Sfx.play("select")
+	_image_dialog.popup_centered()
+
+
+func _on_image_selected(path: String) -> void:
+	Artwork.set_cover_from_file(_game_id, path)
+	close()  # Home hiện toast khi Artwork lưu xong
+
+
+# Mở thư mục art/ của game trong Explorer để người dùng tự chép ảnh vào.
+func _on_open_art_folder_pressed() -> void:
+	var folder: String = Library.art_dir(_game_id)
+	if DirAccess.make_dir_recursive_absolute(folder) != OK or OS.shell_open(folder) != OK:
+		_show_error("Could not open the artwork folder.")
+		return
+	Sfx.play("select")
+
+
+func _on_art_action(action: String) -> void:
+	Sfx.play("select")
+	if action == "reload":
+		Artwork.reload_cover(_game_id)
+	else:
+		Artwork.remove_cover(_game_id)
+	close()
 
 
 func _show_error(message: String) -> void:

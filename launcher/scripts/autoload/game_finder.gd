@@ -65,7 +65,6 @@ const EXCLUDED_TARGET_PARTS: Array[String] = [
 # Đường dẫn chứa các từ này nhiều khả năng là game / giả lập: được xếp lên đầu danh sách.
 const GAME_HINTS: Array[String] = [
 	"game",
-	"steam",
 	"gog",
 	"epic",
 	"riot",

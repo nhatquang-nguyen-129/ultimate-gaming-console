@@ -9,6 +9,13 @@
 # Ảnh được đọc và thu nhỏ trong LUỒNG PHỤ (WorkerThreadPool) để giao diện không bị giật.
 # Xong thì phát signal art_loaded. Không có ảnh thì dùng ảnh dải màu sinh tự động.
 #
+# Đổi ảnh (Giai đoạn 4):
+#   Artwork.set_cover_from_file(id, "C:/Pictures/abc.png")  # chép + thu nhỏ + lưu thành cover.jpg
+#   Artwork.remove_cover(id)                                 # quay về ảnh dải màu tự sinh
+#   Artwork.reload_cover(id)                                 # đọc lại sau khi tự chép file vào
+#   → xong thì phát cover_changed(id, message), lỗi thì phát cover_failed(id, message)
+#     (message là câu thông báo tiếng Anh để hiện toast)
+#
 # Cách dùng:
 #   if Artwork.has_cached(id, "thumb"):
 #       tex = Artwork.get_cached(id, "thumb")   # null = không có ảnh
@@ -20,8 +27,15 @@
 extends Node
 
 signal art_loaded(game_id: String, size: String, texture: Texture2D)
+signal cover_changed(game_id: String, message: String)
+signal cover_failed(game_id: String, message: String)
 
 const EXTENSIONS: Array[String] = ["jpg", "png", "jpeg", "webp"]
+# Định dạng ảnh nhận khi người dùng chọn / kéo thả (bmp, tga cũng đọc được).
+const IMPORT_EXTENSIONS: Array[String] = ["jpg", "jpeg", "png", "webp", "bmp", "tga"]
+const JPG_QUALITY: float = 0.9
+# Ảnh nhỏ hơn mức này thì vẫn nhận nhưng báo là sẽ bị mờ.
+const MIN_RECOMMENDED_WIDTH: int = 1280
 const SIZES: Dictionary = {
 	"thumb": Vector2i(480, 270),
 	"full": Vector2i(1920, 1080),
@@ -46,6 +60,9 @@ const PALETTE: Array = [
 var _cache: Dictionary = {}  # "id/size" -> Texture2D, hoặc null nếu game không có ảnh
 var _tasks: Dictionary = {}  # "id/size" -> id của task trong WorkerThreadPool
 var _full_order: Array[String] = []  # thứ tự nạp ảnh "full", để bỏ ảnh cũ nhất khi quá nhiều
+var _import_tasks: Dictionary = {}  # game_id -> task đang lưu ảnh mới
+# "id/size" của các task nạp ảnh CŨ (ảnh vừa bị thay khi task đang chạy): kết quả bị bỏ đi.
+var _stale: Dictionary = {}
 
 
 func has_cached(game_id: String, size: String) -> bool:
@@ -71,8 +88,45 @@ func request(game_id: String, size: String) -> void:
 # Xóa cache của một game (khi gỡ game hoặc người dùng đổi ảnh).
 func clear_cache(game_id: String) -> void:
 	for size: String in SIZES:
-		_cache.erase(_key(game_id, size))
-		_full_order.erase(_key(game_id, size))
+		var key: String = _key(game_id, size)
+		_cache.erase(key)
+		_full_order.erase(key)
+		if _tasks.has(key):
+			_stale[key] = true  # đang nạp ảnh cũ: kết quả sẽ bị bỏ khi xong
+
+
+# File này có phải ảnh launcher nhận được không (theo đuôi file).
+func is_image_file(path: String) -> bool:
+	return IMPORT_EXTENSIONS.has(path.get_extension().to_lower())
+
+
+# Đặt ảnh bìa từ một file bất kỳ trên máy. Chạy ở nền, xong phát cover_changed / cover_failed.
+func set_cover_from_file(game_id: String, source_path: String) -> void:
+	if _import_tasks.has(game_id):
+		return  # đang lưu một ảnh khác cho game này
+	if not is_image_file(source_path):
+		cover_failed.emit(game_id, "This file type is not supported. Use a JPG, PNG or WebP image.")
+		return
+	var folder: String = Library.art_dir(game_id)
+	_import_tasks[game_id] = WorkerThreadPool.add_task(
+		_import_in_thread.bind(game_id, source_path, folder)
+	)
+
+
+# Xóa ảnh bìa của game: launcher quay về ảnh dải màu tự sinh.
+func remove_cover(game_id: String) -> void:
+	_delete_cover_files(Library.art_dir(game_id))
+	clear_cache(game_id)
+	cover_changed.emit(game_id, "Artwork removed")
+
+
+# Đọc lại ảnh từ thư mục art/ (sau khi người dùng tự chép file cover.jpg vào).
+func reload_cover(game_id: String) -> void:
+	clear_cache(game_id)
+	var message: String = "Artwork reloaded"
+	if find_cover_file(game_id) == "":
+		message = "No artwork found in the folder. Add a file named cover.jpg"
+	cover_changed.emit(game_id, message)
 
 
 func find_cover_file(game_id: String) -> String:
@@ -130,13 +184,73 @@ func _fit_inside(image: Image, max_size: Vector2i) -> void:
 	image.resize(maxi(1, int(w * ratio)), maxi(1, int(h * ratio)), Image.INTERPOLATE_LANCZOS)
 
 
+# Đọc ảnh nguồn, thu nhỏ về tối đa 1920×1080, lưu thành art/cover.jpg (xóa cover.* cũ).
+# Lưu thành JPG để ảnh nào cũng nạp nhanh như nhau (PNG 4K có thể nặng hàng chục MB).
+func _import_in_thread(game_id: String, source_path: String, folder: String) -> void:
+	var image := Image.new()
+	if image.load(source_path) != OK:
+		call_deferred("_on_imported", game_id, "This image could not be read.", false)
+		return
+	var small: bool = image.get_width() < MIN_RECOMMENDED_WIDTH
+	_fit_inside(image, SIZES["full"])
+	if image.detect_alpha() != Image.ALPHA_NONE:
+		# JPG không có độ trong suốt: đặt ảnh lên nền đen trước khi lưu.
+		# blend_rect cần 2 ảnh cùng định dạng, nên nền đen cũng là RGBA rồi mới đổi sang RGB.
+		image.convert(Image.FORMAT_RGBA8)
+		var flat := Image.create(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8)
+		flat.fill(Color.BLACK)
+		flat.blend_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i.ZERO)
+		flat.convert(Image.FORMAT_RGB8)
+		image = flat
+	if DirAccess.make_dir_recursive_absolute(folder) != OK:
+		call_deferred("_on_imported", game_id, "Could not create the artwork folder.", false)
+		return
+	# Ghi ra file tạm trước, thành công mới thay ảnh cũ (giống cách ghi JSON an toàn).
+	var temp_path: String = folder.path_join("cover.tmp.jpg")
+	if image.save_jpg(temp_path, JPG_QUALITY) != OK:
+		call_deferred("_on_imported", game_id, "Could not save the artwork.", false)
+		return
+	_delete_cover_files(folder)
+	if DirAccess.rename_absolute(temp_path, folder.path_join("cover.jpg")) != OK:
+		call_deferred("_on_imported", game_id, "Could not save the artwork.", false)
+		return
+	call_deferred("_on_imported", game_id, "", small)
+
+
+func _delete_cover_files(folder: String) -> void:
+	for ext: String in EXTENSIONS:
+		var path: String = folder.path_join("cover.%s" % ext)
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+
+
 # --- Quay về luồng chính ---------------------------------------------------------
+
+
+func _on_imported(game_id: String, error: String, small: bool) -> void:
+	if _import_tasks.has(game_id):
+		WorkerThreadPool.wait_for_task_completion(_import_tasks[game_id])
+		_import_tasks.erase(game_id)
+	if error != "":
+		push_warning("Artwork: không lưu được ảnh cho game %s: %s" % [game_id, error])
+		cover_failed.emit(game_id, error)
+		return
+	clear_cache(game_id)
+	var message: String = "Artwork updated"
+	if small:
+		message = "Artwork updated, but the image is small and may look blurry"
+	cover_changed.emit(game_id, message)
 
 
 func _on_loaded(key: String, game_id: String, size: String, image: Image) -> void:
 	if _tasks.has(key):
 		WorkerThreadPool.wait_for_task_completion(_tasks[key])  # task đã xong, chỉ để giải phóng
 		_tasks.erase(key)
+	if _stale.has(key):
+		# Ảnh vừa bị thay trong lúc nạp: bỏ kết quả cũ và nạp lại từ file mới.
+		_stale.erase(key)
+		request(game_id, size)
+		return
 	if image == null:
 		push_warning("Artwork: không đọc được ảnh bìa của game %s" % game_id)
 		_cache[key] = null
@@ -152,7 +266,7 @@ func _on_loaded(key: String, game_id: String, size: String, image: Image) -> voi
 
 func _exit_tree() -> void:
 	# Chờ các task còn chạy trước khi thoát, tránh cảnh báo rò rỉ luồng.
-	for task_id: int in _tasks.values():
+	for task_id: int in _tasks.values() + _import_tasks.values():
 		WorkerThreadPool.wait_for_task_completion(task_id)
 
 

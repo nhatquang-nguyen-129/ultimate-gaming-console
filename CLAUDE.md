@@ -12,7 +12,7 @@ Một **launcher game kiểu console** chạy trên PC Windows. Mục tiêu là 
 
 **Launcher chỉ QUẢN LÝ và CHẠY game, KHÔNG tự cài game.**
 
-- Mỗi game trong thư viện là một entry trỏ tới **file `.exe`** (hoặc URI như `steam://`). Bấm tile thì chạy file đó.
+- Mỗi game trong thư viện là một entry trỏ tới **file `.exe`**. Bấm tile thì chạy file đó. Launcher không chạy game qua link hay giao thức của cửa hàng game (không `steam://`…) và không tích hợp dịch vụ nào của Steam.
 - Đĩa game (CD/DVD) là **đĩa gốc đã chuẩn bị sẵn**. Launcher chỉ phát hiện đĩa, mở đĩa ra (Explorer / `setup.exe`), rồi **chờ** người dùng tự cài bằng bộ cài của game. Người dùng bấm "Đã cài xong" thì quay về bước trỏ file `.exe`.
 - Launcher **không** giải nén, không chép dữ liệu game, không kiểm tra checksum, không có định dạng đĩa riêng.
 
@@ -61,7 +61,7 @@ Nền tảng: **chỉ Windows 10/11**.
    │  ├─ boot/                  # Màn hình khởi động (logo + âm thanh)
    │  ├─ home/                  # Màn hình chính: ảnh nền + 2 hàng
    │  ├─ add_game/              # Card "+": chọn exe, chờ đĩa, chờ cài, gợi ý shortcut
-   │  ├─ game_options/          # Menu tùy chọn của tile: Play / Rename / Remove from Library
+   │  ├─ game_options/          # Menu tùy chọn của tile: Play / Rename / Change Artwork / Remove from Library
    │  ├─ settings/              # Menu cài đặt
    │  └─ components/            # GameTile, ButtonGlyph, PromptBar, Toast...
    ├─ scripts/
@@ -150,7 +150,6 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
   tasklist /FI "PID eq 1234" /NH
   ```
   Nếu entry có `wait_process` (exe chính chỉ là trình khởi chạy rồi tự thoát) thì kiểm tra theo tên: `tasklist /FI "IMAGENAME eq game.exe"`.
-- **`kind: "uri"`** (ví dụ `steam://rungameid/<id>`): `OS.shell_open(uri)`. **Không theo dõi được tiến trình**, quay về bằng tổ hợp nút Home hoặc khi cửa sổ launcher được focus lại.
 - Khi game chạy: launcher **thu nhỏ cửa sổ**, dừng animation, tắt nhạc nền, bật `low_processor_mode`. Khi game thoát: khôi phục cửa sổ, đưa lên trước.
 - **Game cần quyền Admin** (UAC không bấm được bằng gamepad): báo lỗi thân thiện, hướng dẫn đặt chế độ tương thích một lần hoặc chạy launcher bằng quyền Admin.
 
@@ -194,12 +193,12 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
   ]
 }
 ```
-- `launch.kind`: `"exe" | "uri"`. Với `uri` thì `target` là URI (ví dụ `"steam://rungameid/1145360"`).
+- `launch.kind`: luôn là `"exe"` (giữ trường này để mở rộng về sau). Entry có kind khác bị từ chối khi chạy, kèm thông báo thân thiện.
 - `target` là **đường dẫn tuyệt đối**, dùng `/`.
 - `working_dir` để trống = thư mục chứa `target`.
 - `wait_process`: tên exe thật cần theo dõi, để trống nếu không cần.
 - `id`: tạo từ tên game (slug), thêm hậu tố `-2`, `-3` nếu trùng.
-- `play_time`: tổng số giây đã chơi (chỉ đo được với `kind: "exe"`). `favorite`: hiện trong tab Favorites. Entry cũ thiếu 2 trường này được coi là `0` / `false`.
+- `play_time`: tổng số giây đã chơi. `favorite`: hiện trong tab Favorites. Entry cũ thiếu 2 trường này được coi là `0` / `false`.
 - **"Remove from Library" chỉ gỡ game khỏi launcher:** xóa entry + thư mục `games/<id>/` của launcher (chỉ chứa ảnh), **tuyệt đối không đụng tới file game trên ổ**. Launcher không có chức năng xóa / gỡ cài đặt game.
 
 ### 6.3 `settings.json`
@@ -209,13 +208,11 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
   "library_path": "",
   "disc_drives": [],
   "scan_folders": ["C:/Games"],
-  "steamgriddb_api_key_env": "STEAMGRIDDB_API_KEY",
   "audio": { "music": 0.6, "sfx": 0.8 }
 }
 ```
 - `library_path` rỗng = `user://library`.
 - `disc_drives` rỗng = tự phát hiện ổ đĩa quang (mục 5.3).
-- API key SteamGridDB đọc từ **biến môi trường**, không lưu trong file, không commit.
 
 ## 7. Giao diện (UI/UX)
 
@@ -268,7 +265,7 @@ Mọi màn hình **trong launcher** đều dùng được cả hai loại. Code 
 - **`InputMode`**: tự nhận thiết bị vừa dùng, **không cần nút chuyển chế độ**. Dùng gamepad thì ẩn con trỏ, gợi ý nút đổi ngay sang biểu tượng tay cầm (Xbox: nút tròn A/B/X/Y, LB/RB; PlayStation: ✕ ○ □ △, L1/R1, chọn theo `Input.get_joy_name()`). Dùng chuột/phím thì hiện con trỏ, gợi ý dạng keycap **Enter / Esc / M…**. Bảng biểu tượng nằm trong `InputMode` (`KEYBOARD_GLYPHS`, `XBOX_GLYPHS`, `PLAYSTATION_GLYPHS`).
 - **Gợi ý nút trên màn hình** dùng 2 component: `ButtonGlyph` (tự vẽ biểu tượng của một action, ký hiệu PS vẽ bằng nét vì font không có) và `PromptBar` (hàng "[glyph] Chữ"; gợi ý cố định đặt bằng `fixed_prompts` trong `.tscn`, gợi ý đổi theo ngữ cảnh gọi `set_prompts()`). Khi cần nhắc nút trong một câu chữ thì dùng `InputMode.prompt_for(action)`.
 - Menu và popup dùng **hệ thống focus có sẵn** của Godot (`grab_focus()`, focus neighbor). Riêng hàng tile ở Home tự viết logic cuộn.
-- `input_devices/joypads/ignore_joypad_on_unfocused_application = false`, để `home_combo` hoạt động khi đang chơi game `uri`. Khi `GameRunner.is_game_running == true`, launcher **bỏ qua mọi input trừ `home_combo`**.
+- `input_devices/joypads/ignore_joypad_on_unfocused_application = false`, để `home_combo` hoạt động cả khi đang chơi game (ví dụ game treo hoặc launcher không nhận ra game đã thoát). Khi `GameRunner.is_game_running == true`, launcher **bỏ qua mọi input trừ `home_combo`**.
 - Những chỗ chỉ dùng được chuột/phím (chấp nhận được): kéo thả file, hộp thoại chọn file của Windows, gõ tên game, bộ cài game, UAC.
 
 ## 8. Thêm game & quản lý ảnh
@@ -281,8 +278,8 @@ Mọi màn hình **trong launcher** đều dùng được cả hai loại. Code 
    ```
    Sau luồng "Cài từ đĩa": chỉ gợi ý shortcut **được tạo sau thời điểm bắt đầu chờ**.
 2. **Quét thư mục** (dùng được bằng gamepad): quét `scan_folders` + các thư mục phổ biến nếu có (`C:/Games`, `C:/GOG Games`, `C:/Program Files (x86)/GOG Galaxy/Games`). Mỗi thư mục con = một game; tìm `.exe` sâu tối đa 3 cấp, lọc bỏ `unins*`, `setup*`, `vcredist*`, `dxsetup*`, `*CrashHandler*`, `*redist*`… Ưu tiên exe trùng tên thư mục, sau đó exe nặng nhất.
-   - Thứ tự hiển thị trong "Find installed games": shortcut có đường dẫn "giống game" (`game`, `steam`, `epic`, `gog`, tên giả lập…) → game từ quét thư mục → các shortcut còn lại. Game đã có trong thư viện bị loại.
-   - Shortcut `.url` (ví dụ game Steam tạo trên Desktop) chưa được hỗ trợ.
+   - Thứ tự hiển thị trong "Find installed games": shortcut có đường dẫn "giống game" (`game`, `gog`, `epic`, tên giả lập…) → game từ quét thư mục → các shortcut còn lại. Game đã có trong thư viện bị loại.
+   - Shortcut `.url` (shortcut dạng link) không được hỗ trợ: chỉ nhận shortcut trỏ tới file `.exe`.
 3. **Hộp thoại chọn file của Windows**: `FileDialog` với `use_native_dialog = true`, lọc `*.exe`.
 4. **Kéo thả** file `.exe` vào cửa sổ launcher: signal `get_window().files_dropped`.
 
@@ -291,15 +288,17 @@ Tên mặc định = tên shortcut hoặc tên thư mục chứa exe. Sửa tên
 ### 8.2 Ảnh của game
 Mỗi game chỉ có **một ảnh bìa 1920×1080** (`art/cover.jpg`), dùng cho cả tile và ảnh nền. Thứ tự ưu tiên khi hiển thị:
 1. Ảnh người dùng tự đặt trong `games/<id>/art/`.
-2. Ảnh tải từ **SteamGridDB** (loại "hero" 1920×620 hoặc ảnh 16:9 phù hợp → `cover`).
-3. Ảnh mặc định sinh ra: dải màu + tên game.
+2. Ảnh mặc định sinh ra: dải màu + tên game.
 
-Cách người dùng thêm ảnh:
-- Chép file vào `art/cover.jpg`, rồi chọn "Refresh" (hiện tại: khởi động lại launcher).
-- Kéo thả ảnh vào cửa sổ khi đang chọn một game → đặt làm ảnh bìa.
-- Menu của tile → "Change Artwork" → lưới ảnh SteamGridDB, chọn bằng gamepad.
+Launcher **không tải ảnh từ dịch vụ online nào** (không SteamGridDB hay dịch vụ tương tự). Ảnh do người dùng tự chuẩn bị.
 
-Ảnh ngoài project nạp lúc chạy bằng `Image.load_from_file()` + `ImageTexture.create_from_image()`. Khi import, thu nhỏ ảnh quá lớn (nền tối đa 1920×1080, bìa tối đa 600×600) để cuộn không giật.
+Cách người dùng thêm ảnh (menu của tile → **Change Artwork**):
+- **Choose an image file**: hộp thoại Windows chọn ảnh (jpg, png, webp, bmp, tga).
+- **Kéo thả ảnh** vào cửa sổ khi đang chọn một game → đặt làm ảnh bìa.
+- **Open artwork folder** + **Reload artwork**: tự chép `cover.jpg` vào thư mục `art/` rồi nạp lại, không cần khởi động lại launcher.
+- **Use default artwork**: xóa ảnh, quay về dải màu tự sinh.
+
+Ảnh chọn / kéo thả được `Artwork.set_cover_from_file()` xử lý trong luồng phụ: thu nhỏ về tối đa 1920×1080, ảnh có vùng trong suốt được đặt lên nền đen, rồi **luôn lưu thành `cover.jpg`** (chất lượng 90%, ghi file tạm rồi mới thay ảnh cũ). Nhờ vậy ảnh nào cũng nạp nhanh như nhau. Ảnh rộng dưới 1280 px vẫn nhận nhưng báo có thể bị mờ. Xong thì `Artwork` phát `cover_changed(id, message)` (Home dựng lại hàng tile, vẽ lại ảnh nền, hiện toast) hoặc `cover_failed(id, message)`.
 
 ## 9. Lộ trình phát triển
 
@@ -310,7 +309,7 @@ Cách người dùng thêm ảnh:
   - [x] **Menu tùy chọn của tile** (kéo lên từ GĐ 5) — Play / Rename / Remove from Library (chỉ gỡ khỏi launcher, không xóa file game).
   - [x] **2b** — Gợi ý shortcut `.lnk` + quét `scan_folders` (thêm game bằng gamepad).
 - [x] **Giai đoạn 3** — `DiscWatcher` + luồng "Cài từ đĩa": chờ đĩa, mở khay, mở Explorer / setup, chờ cài, gợi ý shortcut mới.
-- [ ] **Giai đoạn 4** — Quản lý ảnh: kéo thả ảnh, SteamGridDB, ảnh mặc định.
+- [x] **Giai đoạn 4** — Quản lý ảnh từ máy: Change Artwork (chọn file, mở thư mục, nạp lại, ảnh mặc định) + kéo thả ảnh, đổi ảnh không cần khởi động lại. Không dùng dịch vụ ảnh online.
 - [ ] **Giai đoạn 5** — Boot screen, menu cài đặt, `home_combo`, khởi động cùng Windows, export ra `.exe`.
 
 Làm **lần lượt từng giai đoạn**. Cuối mỗi giai đoạn, cập nhật checkbox ở trên.
