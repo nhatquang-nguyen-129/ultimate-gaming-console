@@ -7,6 +7,7 @@
 #   GameRow/Track      : hàng tile game (ô đầu là "Library"), lấy từ autoload Library
 #   CardRow/Track      : hàng thẻ lớn ("Recently Played", "Add Game"...)
 #   AddGameDialog      : hộp thoại thêm game (ẩn cho tới khi chọn card "Add Game")
+#   GameOptionsDialog  : menu tùy chọn của game: Play / Rename / Remove from Library
 #
 # Home không tự đọc file hay chạy game: nó gọi autoload (Library, Artwork, GameRunner)
 # và lắng nghe signal của chúng.
@@ -67,6 +68,7 @@ var _ignore_input_until_frame: int = -1
 @onready var _prompt_label: Label = $PromptLabel
 @onready var _toast: Toast = $Toast
 @onready var _add_dialog: AddGameDialog = $AddGameDialog
+@onready var _options_dialog: GameOptionsDialog = $GameOptionsDialog
 @onready var _clock_timer: Timer = $ClockTimer
 
 
@@ -83,6 +85,14 @@ func _ready() -> void:
 	GameRunner.launch_failed.connect(_on_launch_failed)
 	_add_dialog.game_added.connect(_on_game_added)
 	_add_dialog.closed.connect(_on_dialog_closed)
+	_options_dialog.closed.connect(_on_dialog_closed)
+	_options_dialog.play_requested.connect(_launch_game)
+	_options_dialog.game_renamed.connect(
+		func(title: String) -> void: _toast.show_message("Renamed to %s" % title)
+	)
+	_options_dialog.game_removed.connect(
+		func(title: String) -> void: _toast.show_message("Removed %s from your library" % title)
+	)
 	# Kéo thả file từ Explorer vào cửa sổ launcher.
 	get_window().files_dropped.connect(_on_files_dropped)
 
@@ -113,6 +123,7 @@ func _process(delta: float) -> void:
 func _can_handle_input() -> bool:
 	return (
 		not _add_dialog.visible
+		and not _options_dialog.visible
 		and not GameRunner.is_game_running
 		and not GameRunner.is_launching
 		and Engine.get_process_frames() > _ignore_input_until_frame
@@ -162,8 +173,13 @@ func _rebuild_game_row(select_id: String) -> void:
 		if item["kind"] == "game":
 			_apply_cover(tile)
 
-	# Chọn lại game cũ nếu còn, không thì chọn game đầu tiên (ô 0 là "Library").
-	_game_index = 1 if _game_items.size() > 1 else 0
+	# Chọn lại game cũ nếu còn. Nếu game đó vừa bị gỡ thì giữ nguyên vị trí (chọn game kế bên).
+	# Lần dựng đầu (select_id rỗng) thì chọn game đầu tiên (ô 0 là "Library").
+	var previous_index: int = _game_index
+	var first_game: int = 1 if _game_items.size() > 1 else 0
+	_game_index = first_game
+	if select_id != "":
+		_game_index = clampi(previous_index, first_game, _game_items.size() - 1)
 	for i in _game_items.size():
 		if _game_items[i]["id"] == select_id:
 			_game_index = i
@@ -332,8 +348,11 @@ func _go_back() -> void:
 func _open_options() -> void:
 	if _row != Row.GAMES or _game_items[_game_index]["kind"] != "game":
 		return
+	var game: Dictionary = Library.find_game(_game_items[_game_index]["id"])
+	if game.is_empty():
+		return
 	Sfx.play("select")
-	_toast.show_message("Options for %s are coming in Phase 5" % _game_items[_game_index]["title"])
+	_options_dialog.open(game)
 
 
 # --- Cập nhật hiển thị -----------------------------------------------------------

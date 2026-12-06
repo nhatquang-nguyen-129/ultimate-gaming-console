@@ -5,6 +5,7 @@
 [ext_resource type="FontFile" path="res://assets/fonts/BeVietnamPro-SemiBold.ttf" id="3_semibold"]
 [ext_resource type="PackedScene" path="res://scenes/components/toast.tscn" id="4_toast"]
 [ext_resource type="PackedScene" path="res://scenes/add_game/add_game_dialog.tscn" id="5_add_game"]
+[ext_resource type="PackedScene" path="res://scenes/game_options/game_options_dialog.tscn" id="6_options"]
 
 [sub_resource type="Gradient" id="Gradient_shade"]
 offsets = PackedFloat32Array(0, 0.2, 0.5, 1)
@@ -180,6 +181,10 @@ horizontal_alignment = 2
 vertical_alignment = 1
 
 [node name="AddGameDialog" parent="." instance=ExtResource("5_add_game")]
+visible = false
+layout_mode = 1
+
+[node name="GameOptionsDialog" parent="." instance=ExtResource("6_options")]
 visible = false
 layout_mode = 1
 

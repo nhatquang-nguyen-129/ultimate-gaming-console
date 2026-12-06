@@ -96,6 +96,67 @@ func add_game(title: String, target: String, args: Array = [], working_dir: Stri
 	return entry
 
 
+# Đổi tên game. Trả về true nếu lưu thành công.
+func rename_game(game_id: String, new_title: String) -> bool:
+	var game: Dictionary = find_game(game_id)
+	new_title = new_title.strip_edges()
+	if game.is_empty() or new_title == "":
+		return false
+	var old_title: String = game["title"]
+	game["title"] = new_title
+	if not save_library():
+		game["title"] = old_title
+		return false
+	library_changed.emit()
+	return true
+
+
+# Gỡ game khỏi launcher: xóa entry trong library.json và thư mục ảnh games/<id>/ của launcher.
+# TUYỆT ĐỐI KHÔNG đụng tới file game (file .exe và thư mục cài game vẫn còn nguyên).
+func remove_game(game_id: String) -> bool:
+	var index: int = -1
+	for i in games.size():
+		if games[i]["id"] == game_id:
+			index = i
+	if index == -1:
+		return false
+	var removed: Dictionary = games[index]
+	games.remove_at(index)
+	if not save_library():
+		games.insert(index, removed)
+		return false
+	_delete_game_folder(game_id)
+	Artwork.clear_cache(game_id)
+	library_changed.emit()
+	return true
+
+
+# Xóa thư mục <thư viện>/games/<id>/ (chỉ chứa ảnh do launcher quản lý).
+func _delete_game_folder(game_id: String) -> void:
+	var games_root: String = Settings.library_dir().path_join("games")
+	var folder: String = games_root.path_join(game_id)
+	# Chốt an toàn: id phải hợp lệ và thư mục phải nằm đúng trong games/ của thư viện.
+	if game_id == "" or game_id.contains("/") or game_id.contains("\\") or game_id.contains(".."):
+		push_warning("Library: id không hợp lệ, không xóa thư mục: %s" % game_id)
+		return
+	if not folder.begins_with(games_root + "/") or not DirAccess.dir_exists_absolute(folder):
+		return
+	_delete_recursive(folder)
+
+
+# Xóa thư mục và mọi thứ bên trong (giống shutil.rmtree trong Python).
+func _delete_recursive(path: String) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		push_warning("Library: không mở được %s để xóa" % path)
+		return
+	for file_name: String in dir.get_files():
+		DirAccess.remove_absolute(path.path_join(file_name))
+	for sub_dir: String in dir.get_directories():
+		_delete_recursive(path.path_join(sub_dir))
+	DirAccess.remove_absolute(path)
+
+
 # Ghi nhận vừa chơi game: cập nhật thời điểm và số lần chơi.
 func mark_played(game_id: String) -> void:
 	var game: Dictionary = find_game(game_id)

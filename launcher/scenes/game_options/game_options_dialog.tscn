@@ -1,0 +1,162 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/game_options/game_options_dialog.gd" id="1_dialog"]
+[ext_resource type="FontFile" path="res://assets/fonts/BeVietnamPro-Bold.ttf" id="2_bold"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.07, 0.08, 0.11, 0.97)
+border_width_top = 4
+border_color = Color(0.24, 0.84, 0.96, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+content_margin_left = 48.0
+content_margin_top = 40.0
+content_margin_right = 48.0
+content_margin_bottom = 40.0
+
+[node name="GameOptionsDialog" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_dialog")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.65)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(860, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="Heading" type="Label" parent="Center/Panel/VBox"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+theme_override_fonts/font = ExtResource("2_bold")
+theme_override_font_sizes/font_size = 40
+text = "Game"
+autowrap_mode = 3
+
+[node name="PathLabel" type="Label" parent="Center/Panel/VBox"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.73, 0.8, 1)
+theme_override_font_sizes/font_size = 18
+text = "C:/Games/Example/game.exe"
+autowrap_mode = 1
+
+[node name="MenuPage" type="VBoxContainer" parent="Center/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="PlayButton" type="Button" parent="Center/Panel/VBox/MenuPage"]
+layout_mode = 2
+text = "Play"
+alignment = 0
+
+[node name="RenameButton" type="Button" parent="Center/Panel/VBox/MenuPage"]
+layout_mode = 2
+text = "Rename"
+alignment = 0
+
+[node name="RemoveButton" type="Button" parent="Center/Panel/VBox/MenuPage"]
+layout_mode = 2
+text = "Remove from Library"
+alignment = 0
+
+[node name="CloseButton" type="Button" parent="Center/Panel/VBox/MenuPage"]
+layout_mode = 2
+text = "Close"
+alignment = 0
+
+[node name="RenamePage" type="VBoxContainer" parent="Center/Panel/VBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="NameCaption" type="Label" parent="Center/Panel/VBox/RenamePage"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.73, 0.8, 1)
+theme_override_font_sizes/font_size = 18
+text = "New name"
+
+[node name="TitleEdit" type="LineEdit" parent="Center/Panel/VBox/RenamePage"]
+layout_mode = 2
+placeholder_text = "Game name"
+max_length = 120
+
+[node name="Buttons" type="HBoxContainer" parent="Center/Panel/VBox/RenamePage"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="SaveButton" type="Button" parent="Center/Panel/VBox/RenamePage/Buttons"]
+layout_mode = 2
+text = "Save"
+
+[node name="BackButton" type="Button" parent="Center/Panel/VBox/RenamePage/Buttons"]
+layout_mode = 2
+text = "Back"
+
+[node name="RemovePage" type="VBoxContainer" parent="Center/Panel/VBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Question" type="Label" parent="Center/Panel/VBox/RemovePage"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Remove this game from the launcher?"
+autowrap_mode = 3
+
+[node name="Note" type="Label" parent="Center/Panel/VBox/RemovePage"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.73, 0.8, 1)
+theme_override_font_sizes/font_size = 18
+text = "Your game files will not be deleted. You can add the game again at any time."
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="Center/Panel/VBox/RemovePage"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="ConfirmRemoveButton" type="Button" parent="Center/Panel/VBox/RemovePage/Buttons"]
+layout_mode = 2
+text = "Remove"
+
+[node name="KeepButton" type="Button" parent="Center/Panel/VBox/RemovePage/Buttons"]
+layout_mode = 2
+text = "Keep"
+
+[node name="ErrorLabel" type="Label" parent="Center/Panel/VBox"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.45, 1)
+theme_override_font_sizes/font_size = 18
+text = "Error"
+autowrap_mode = 3

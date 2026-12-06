@@ -61,6 +61,7 @@ Nền tảng: **chỉ Windows 10/11**.
    │  ├─ boot/                  # Màn hình khởi động (logo + âm thanh)
    │  ├─ home/                  # Màn hình chính: ảnh nền + 2 hàng
    │  ├─ add_game/              # Card "+": chọn exe, chờ đĩa, chờ cài, gợi ý shortcut
+   │  ├─ game_options/          # Menu tùy chọn của tile: Play / Rename / Remove from Library
    │  ├─ settings/              # Menu cài đặt
    │  └─ components/            # GameTile, Card, ButtonPrompt, Toast...
    ├─ scripts/
@@ -196,7 +197,7 @@ Godot không có API sẵn. Gọi PowerShell qua `OS.execute`:
 - `working_dir` để trống = thư mục chứa `target`.
 - `wait_process`: tên exe thật cần theo dõi, để trống nếu không cần.
 - `id`: tạo từ tên game (slug), thêm hậu tố `-2`, `-3` nếu trùng.
-- **Xóa game khỏi thư viện chỉ xóa entry + thư mục `art/`, tuyệt đối không đụng tới file game trên ổ.**
+- **"Remove from Library" chỉ gỡ game khỏi launcher:** xóa entry + thư mục `games/<id>/` của launcher (chỉ chứa ảnh), **tuyệt đối không đụng tới file game trên ổ**. Launcher không có chức năng xóa / gỡ cài đặt game.
 
 ### 6.3 `settings.json`
 ```json
@@ -296,11 +297,12 @@ Cách người dùng thêm ảnh:
 - [x] **Giai đoạn 0** — Khởi tạo repo, project Godot trống (renderer Compatibility, cửa sổ 1920×1080), `.gitignore` (bỏ `.godot/`, `export/`; **giữ** các file `*.import` vì Godot 4 cần chúng), README.
 - [x] **Giai đoạn 1** — Home: ảnh nền đổi theo game, GameRow + CardRow, dữ liệu giả, điều khiển chuột/phím/gamepad (`InputMode`), âm thanh UI.
 - [ ] **Giai đoạn 2** — `Settings`, `Library`, `Artwork`, `GameRunner`: đọc thư viện thật, thêm game bằng file `.exe` (hộp thoại, kéo thả, gợi ý shortcut, quét thư mục), chạy game, thoát game thì về Home.
-  - [ ] **2a** — 4 autoload trên + dialog Add Game (hộp thoại Windows, kéo thả) + chạy game / quay về Home.
+  - [x] **2a** — 4 autoload trên + dialog Add Game (hộp thoại Windows, kéo thả) + chạy game / quay về Home.
+  - [x] **Menu tùy chọn của tile** (kéo lên từ GĐ 5) — Play / Rename / Remove from Library (chỉ gỡ khỏi launcher, không xóa file game).
   - [ ] **2b** — Gợi ý shortcut `.lnk` + quét `scan_folders` (thêm game bằng gamepad).
 - [ ] **Giai đoạn 3** — `DiscWatcher` + luồng "Cài từ đĩa": chờ đĩa, mở khay, mở Explorer / setup, chờ cài, gợi ý shortcut mới.
 - [ ] **Giai đoạn 4** — Quản lý ảnh: kéo thả ảnh, SteamGridDB, ảnh mặc định.
-- [ ] **Giai đoạn 5** — Boot screen, menu cài đặt, xóa / sửa game, `home_combo`, khởi động cùng Windows, export ra `.exe`.
+- [ ] **Giai đoạn 5** — Boot screen, menu cài đặt, `home_combo`, khởi động cùng Windows, export ra `.exe`.
 
 Làm **lần lượt từng giai đoạn**. Cuối mỗi giai đoạn, cập nhật checkbox ở trên.
 
