@@ -102,40 +102,41 @@ Boot ──▶ Home
                 ├─ "Choose .exe" ──────────────────────────────────────┐
                 │    (gợi ý shortcut / quét thư mục / hộp thoại Windows)│
                 │                                                       │
-                └─ "Install from Disc"                                  │
+                └─ "Install from disc"                                  │
                      ▼                                                  │
-                "Please insert a disc"  [Open Tray] [Cancel]            │
+                "Please insert a game disc"  [Open Tray] [Cancel]       │
                      ▼ disc_inserted                                    │
-                "Disc detected: <label>"  [Open Disc] [Run Setup*] [Cancel]
+                "Disc detected: <label>"  [Run Setup*] [Open Disc] [Eject Disc] [Cancel]
                      ▼                                                  │
-                Launcher thu nhỏ, mở Explorer / setup.exe               │
-                "Waiting for installation…"  [Done Installing] [Cancel] │
-                     ▼                                                  ▼
-                Gợi ý shortcut mới ─────────────▶ Xác nhận tên + ảnh ──▶ Library.add() ──▶ Home (tile mới)
+                Launcher thu nhỏ, mở setup / Explorer                   │
+                "Waiting for installation…"                             │
+                  [Open Disc] [Done Installing] [Choose the .exe file] [Cancel]
+                     ▼ Done Installing                                  ▼
+                "New Games": shortcut tạo sau lúc bắt đầu chờ ──▶ Xác nhận tên ──▶ Library.add_game() ──▶ Home (tile mới)
 ```
-\* "Run Setup" chỉ hiện khi trên đĩa có `setup.exe` hoặc `autorun.inf`.
+\* "Run Setup" chỉ hiện khi tìm thấy bộ cài trên đĩa: dòng `open=` trong `autorun.inf`, hoặc `setup.exe` / `install.exe` / `autorun.exe` ở thư mục gốc. Bộ cài chạy bằng `OS.shell_open()` (qua Windows Shell) để hộp thoại UAC vẫn hiện được.
 
-Nếu đưa đĩa vào khi đang ở Home thì chỉ hiện toast "Disc detected: <label>" kèm lựa chọn mở luồng "Install from Disc".
+- Đang chờ cài mà đổi đĩa (bộ cài đòi đĩa 2) thì vẫn ở bước chờ cài, chỉ bật/tắt nút "Open Disc".
+- Không tìm thấy shortcut mới (một số bộ cài không tạo shortcut) thì người dùng chọn "Choose the .exe file".
+- Nếu đưa đĩa vào khi đang ở Home thì hiện toast "Disc detected: <label> • Open Add Game to install it", TopBar hiện **DISC <label>** và thanh gợi ý thêm nút **Eject**.
 
 ### 5.3 Phát hiện đĩa
 
-- Godot không biết ổ nào là ổ đĩa quang. Lúc khởi động, `DiscWatcher` hỏi Windows **một lần**:
+- Godot không biết ổ nào là ổ đĩa quang. `DiscWatcher` hỏi Windows bằng .NET `System.IO.DriveInfo` (một lệnh PowerShell lấy được loại ổ, có đĩa chưa và tên đĩa):
   ```powershell
-  Get-CimInstance Win32_CDROMDrive | Select-Object -ExpandProperty Drive
+  [System.IO.DriveInfo]::GetDrives()   # DriveType = CDRom, IsReady, VolumeLabel
   ```
-  Sau đó chỉ poll các ổ đó. Có thể ghi đè bằng `settings.json` (`disc_drives`).
-- Có đĩa khi `DirAccess.dir_exists_absolute("E:/")` trả về `true`. Tên đĩa (volume label):
-  ```powershell
-  (Get-Volume -DriveLetter E).FileSystemLabel
-  ```
-- Poll **không được chặn UI**. Đọc ổ quang lúc đang quay đĩa có thể chậm, nên chạy kiểm tra trong `Thread` / `WorkerThreadPool`.
-- Để test không cần đĩa thật: chuột phải một file `.iso` → Mount. Windows gán cho nó một ký tự ổ như ổ đĩa quang.
+  Có thể ghi đè danh sách ổ bằng `settings.json` (`disc_drives`, ví dụ `["E:"]`).
+- Poll mỗi 1,5 giây **trong luồng phụ**, không chặn UI:
+  - Kiểm tra nhanh từng ổ đã biết bằng `DirAccess.dir_exists_absolute("E:/")` (không gọi PowerShell).
+  - Chỉ gọi lại PowerShell khi có thay đổi: đĩa vào / ra, hoặc danh sách ký tự ổ đổi (`DirAccess.get_drive_name()`, ví dụ khi mount file `.iso`).
+  - Không poll khi đang chơi game. Lần quét đầu không phát `disc_inserted` (đĩa nằm sẵn trong ổ lúc mở launcher).
+- Để test không cần đĩa thật: chuột phải một file `.iso` → Mount. `DriveInfo` coi nó là ổ `CDRom`.
 
 ### 5.4 Mở khay đĩa (Eject)
-Godot không có API sẵn. Gọi PowerShell qua `OS.execute`:
-```powershell
-(New-Object -ComObject Shell.Application).Namespace(17).ParseName("E:").InvokeVerb("Eject")
-```
+Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell trong luồng phụ:
+- **Ổ ảo** (file `.iso` đang mount): `Get-DiskImage -Volume` rồi `Dismount-DiskImage`.
+- **Ổ thật**: lệnh MCI của `winmm.dll` (`open E: type cdaudio alias x` → `set x door open`). Nếu lỗi thì dùng `Shell.Application ... InvokeVerb("Eject")` và chờ vài giây (lệnh này bất đồng bộ).
 
 ### 5.5 Chạy game & quay về
 
@@ -308,7 +309,7 @@ Cách người dùng thêm ảnh:
   - [x] **2a** — 4 autoload trên + dialog Add Game (hộp thoại Windows, kéo thả) + chạy game / quay về Home.
   - [x] **Menu tùy chọn của tile** (kéo lên từ GĐ 5) — Play / Rename / Remove from Library (chỉ gỡ khỏi launcher, không xóa file game).
   - [x] **2b** — Gợi ý shortcut `.lnk` + quét `scan_folders` (thêm game bằng gamepad).
-- [ ] **Giai đoạn 3** — `DiscWatcher` + luồng "Cài từ đĩa": chờ đĩa, mở khay, mở Explorer / setup, chờ cài, gợi ý shortcut mới.
+- [x] **Giai đoạn 3** — `DiscWatcher` + luồng "Cài từ đĩa": chờ đĩa, mở khay, mở Explorer / setup, chờ cài, gợi ý shortcut mới.
 - [ ] **Giai đoạn 4** — Quản lý ảnh: kéo thả ảnh, SteamGridDB, ảnh mặc định.
 - [ ] **Giai đoạn 5** — Boot screen, menu cài đặt, `home_combo`, khởi động cùng Windows, export ra `.exe`.
 

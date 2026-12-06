@@ -70,6 +70,7 @@ var _ignore_input_until_frame: int = -1
 	$TopBar/Tabs/LibraryTab, $TopBar/Tabs/RecentTab, $TopBar/Tabs/FavoritesTab
 ]
 @onready var _clock_label: Label = $TopBar/ClockLabel
+@onready var _disc_label: Label = $TopBar/DiscLabel
 @onready var _meta_label: Label = $InfoBox/MetaLabel
 @onready var _title_label: Label = $InfoBox/TitleLabel
 @onready
@@ -106,6 +107,9 @@ func _ready() -> void:
 	Artwork.art_loaded.connect(_on_art_loaded)
 	GameRunner.game_exited.connect(_on_game_exited)
 	GameRunner.launch_failed.connect(_on_launch_failed)
+	DiscWatcher.disc_inserted.connect(_on_disc_inserted)
+	DiscWatcher.disc_removed.connect(func(_drive: String) -> void: _update_disc_indicator())
+	DiscWatcher.drives_changed.connect(_update_disc_indicator)
 	_add_dialog.game_added.connect(_on_game_added)
 	_add_dialog.closed.connect(_on_dialog_closed)
 	_options_dialog.closed.connect(_on_dialog_closed)
@@ -150,6 +154,8 @@ func _process(delta: float) -> void:
 		_select_tab(_tab_index - 1)
 	elif Input.is_action_just_pressed("tab_next"):
 		_select_tab(_tab_index + 1)
+	elif Input.is_action_just_pressed("eject"):
+		_eject_disc()
 
 
 # Home chỉ nhận điều khiển khi không có dialog, không có game đang chạy / đang khởi chạy.
@@ -555,6 +561,25 @@ func _update_tab_visuals() -> void:
 		_tab_buttons[i].get_node("Underline").visible = selected
 
 
+# Biểu tượng đĩa trên TopBar: hiện tên đĩa khi có đĩa trong ổ.
+func _update_disc_indicator() -> void:
+	var drive: String = DiscWatcher.first_disc()
+	_disc_label.visible = drive != ""
+	if drive != "":
+		var label: String = DiscWatcher.disc_label(drive)
+		_disc_label.text = "DISC   %s" % (label if label != "" else drive)
+	_update_prompts()
+
+
+func _eject_disc() -> void:
+	if DiscWatcher.eject():
+		Sfx.play("select")
+		_toast.show_message("Opening the disc tray…")
+	else:
+		Sfx.play("back")
+		_toast.show_message("No disc drive was found")
+
+
 func _update_clock() -> void:
 	var now: Dictionary = Time.get_time_dict_from_system()
 	_clock_label.text = "%02d:%02d" % [now["hour"], now["minute"]]
@@ -574,6 +599,8 @@ func _update_prompts() -> void:
 	elif kind == "add":
 		prompts.append(["ui_accept", "Open"])
 	prompts.append([["tab_prev", "tab_next"], "Tabs"])
+	if DiscWatcher.has_disc():
+		prompts.append(["eject", "Eject"])
 	_prompt_bar.set_prompts(prompts)
 
 
@@ -631,6 +658,16 @@ func _on_art_loaded(game_id: String, size: String, texture: Texture2D) -> void:
 				tile.set_cover(texture)
 	if game_id == _current_id():
 		_update_hero(true)
+
+
+func _on_disc_inserted(drive: String, label: String) -> void:
+	_update_disc_indicator()
+	# Đang mở dialog (ví dụ đang ở trang cài từ đĩa) thì dialog tự xử lý, Home không báo thêm.
+	if _add_dialog.visible or _options_dialog.visible or GameRunner.is_game_running:
+		return
+	# Toast tự phát âm báo, không cần gọi Sfx ở đây.
+	var disc_name: String = label if label != "" else drive
+	_toast.show_message("Disc detected: %s   •   Open Add Game to install it" % disc_name)
 
 
 func _on_game_exited(_game_id: String) -> void:

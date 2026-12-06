@@ -314,8 +314,10 @@ mouse_filter = 2
 [node name="DiscLabel" type="Label" parent="TopBar"]
 visible = false
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "Disc"
+theme_override_colors/font_color = Color(1, 1, 1, 0.8)
+theme_override_fonts/font = ExtResource("3_semibold")
+theme_override_font_sizes/font_size = 20
+text = "DISC"
 vertical_alignment = 1
 
 [node name="ClockLabel" type="Label" parent="TopBar"]

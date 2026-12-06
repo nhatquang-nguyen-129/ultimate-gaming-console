@@ -176,6 +176,66 @@ text = "Add to Library"
 layout_mode = 2
 text = "Back"
 
+[node name="DiscPage" type="VBoxContainer" parent="Center/Panel/VBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="DiscStatus" type="Label" parent="Center/Panel/VBox/DiscPage"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+theme_override_fonts/font = ExtResource("2_bold")
+theme_override_font_sizes/font_size = 28
+text = "Please insert a game disc"
+autowrap_mode = 3
+
+[node name="DiscDetail" type="Label" parent="Center/Panel/VBox/DiscPage"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.73, 0.8, 1)
+theme_override_font_sizes/font_size = 18
+text = "Waiting for a disc…"
+autowrap_mode = 3
+
+[node name="DiscGap" type="Control" parent="Center/Panel/VBox/DiscPage"]
+custom_minimum_size = Vector2(0, 6)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="RunSetupButton" type="Button" parent="Center/Panel/VBox/DiscPage"]
+visible = false
+layout_mode = 2
+text = "Run Setup"
+alignment = 0
+
+[node name="OpenDiscButton" type="Button" parent="Center/Panel/VBox/DiscPage"]
+visible = false
+layout_mode = 2
+text = "Open Disc"
+alignment = 0
+
+[node name="DoneButton" type="Button" parent="Center/Panel/VBox/DiscPage"]
+visible = false
+layout_mode = 2
+text = "Done Installing"
+alignment = 0
+
+[node name="DiscExeButton" type="Button" parent="Center/Panel/VBox/DiscPage"]
+visible = false
+layout_mode = 2
+text = "Choose the .exe file"
+alignment = 0
+
+[node name="TrayButton" type="Button" parent="Center/Panel/VBox/DiscPage"]
+layout_mode = 2
+text = "Open Tray"
+alignment = 0
+
+[node name="DiscCancelButton" type="Button" parent="Center/Panel/VBox/DiscPage"]
+layout_mode = 2
+text = "Cancel"
+alignment = 0
+
 [node name="PromptBar" type="HBoxContainer" parent="Center/Panel/VBox"]
 layout_mode = 2
 mouse_filter = 2
