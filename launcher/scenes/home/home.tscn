@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://scenes/game_options/game_options_dialog.tscn" id="6_options"]
 [ext_resource type="Script" path="res://scenes/components/button_glyph.gd" id="7_glyph"]
 [ext_resource type="Script" path="res://scenes/components/prompt_bar.gd" id="8_prompts"]
+[ext_resource type="PackedScene" path="res://scenes/settings/settings_panel.tscn" id="9_settings"]
 
 [sub_resource type="Gradient" id="Gradient_left"]
 offsets = PackedFloat32Array(0, 0.35, 0.7)
@@ -244,7 +245,7 @@ grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
 
-[node name="RecentTab" type="Button" parent="TopBar/Tabs"]
+[node name="SettingsTab" type="Button" parent="TopBar/Tabs"]
 layout_mode = 2
 focus_mode = 0
 theme_override_colors/font_color = Color(1, 1, 1, 0.55)
@@ -256,36 +257,9 @@ theme_override_styles/normal = SubResource("StyleBoxFlat_tab")
 theme_override_styles/hover = SubResource("StyleBoxFlat_tab")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_tab")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_none")
-text = "Recent"
+text = "Settings"
 
-[node name="Underline" type="ColorRect" parent="TopBar/Tabs/RecentTab"]
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 6.0
-offset_top = -4.0
-offset_right = -6.0
-grow_horizontal = 2
-grow_vertical = 0
-mouse_filter = 2
-
-[node name="FavoritesTab" type="Button" parent="TopBar/Tabs"]
-layout_mode = 2
-focus_mode = 0
-theme_override_colors/font_color = Color(1, 1, 1, 0.55)
-theme_override_colors/font_hover_color = Color(1, 1, 1, 0.85)
-theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
-theme_override_fonts/font = ExtResource("3_semibold")
-theme_override_font_sizes/font_size = 30
-theme_override_styles/normal = SubResource("StyleBoxFlat_tab")
-theme_override_styles/hover = SubResource("StyleBoxFlat_tab")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_tab")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_none")
-text = "Favorites"
-
-[node name="Underline" type="ColorRect" parent="TopBar/Tabs/FavoritesTab"]
+[node name="Underline" type="ColorRect" parent="TopBar/Tabs/SettingsTab"]
 layout_mode = 1
 anchors_preset = 12
 anchor_top = 1.0
@@ -484,6 +458,13 @@ theme_override_font_sizes/font_size = 21
 text = "1 / 1"
 horizontal_alignment = 2
 vertical_alignment = 1
+
+[node name="SettingsPanel" parent="." instance=ExtResource("9_settings")]
+visible = false
+offset_left = 96.0
+offset_top = 220.0
+offset_right = 856.0
+offset_bottom = 780.0
 
 [node name="AddGameDialog" parent="." instance=ExtResource("5_add_game")]
 visible = false

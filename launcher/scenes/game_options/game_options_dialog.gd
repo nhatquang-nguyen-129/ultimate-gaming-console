@@ -1,7 +1,8 @@
 # GameOptionsDialog — menu tùy chọn của một game, mở bằng nút Y / phím M / click phải trên tile.
 #
 # Bốn trang:
-#   MenuPage   : Play / Rename / Change Artwork / Remove from Library / Close
+#   MenuPage   : Play / Rename / Move in Favorites* / Change Artwork / Remove from Library / Close
+#                (* chỉ hiện với game Favorite: Home chuyển sang chế độ đổi vị trí bằng ←/→)
 #   RenamePage : ô sửa tên + Save / Back
 #   ArtPage    : chọn file ảnh / mở thư mục ảnh / nạp lại / dùng ảnh mặc định / Back
 #                (gọi thẳng Artwork; Artwork phát cover_changed và Home tự vẽ lại + hiện toast)
@@ -13,6 +14,7 @@ class_name GameOptionsDialog
 extends Control
 
 signal play_requested(game_id: String)
+signal move_requested(game_id: String)
 signal game_removed(title: String)
 signal game_renamed(title: String)
 signal closed
@@ -25,6 +27,7 @@ var _game_title: String = ""
 @onready var _menu_page: VBoxContainer = $Center/Panel/VBox/MenuPage
 @onready var _play_button: Button = $Center/Panel/VBox/MenuPage/PlayButton
 @onready var _rename_button: Button = $Center/Panel/VBox/MenuPage/RenameButton
+@onready var _move_button: Button = $Center/Panel/VBox/MenuPage/MoveButton
 @onready var _artwork_button: Button = $Center/Panel/VBox/MenuPage/ArtworkButton
 @onready var _remove_button: Button = $Center/Panel/VBox/MenuPage/RemoveButton
 @onready var _close_button: Button = $Center/Panel/VBox/MenuPage/CloseButton
@@ -50,6 +53,7 @@ var _confirm_remove_button: Button = $Center/Panel/VBox/RemovePage/Buttons/Confi
 func _ready() -> void:
 	_play_button.pressed.connect(_on_play_pressed)
 	_rename_button.pressed.connect(_show_rename)
+	_move_button.pressed.connect(_on_move_pressed)
 	_artwork_button.pressed.connect(_show_artwork)
 	_remove_button.pressed.connect(_show_remove)
 	_choose_image_button.pressed.connect(_on_choose_image_pressed)
@@ -73,6 +77,7 @@ func open(game: Dictionary) -> void:
 	_game_title = game["title"]
 	var launch_info: Dictionary = game.get("launch", {})
 	_path_label.text = str(launch_info.get("target", ""))
+	_move_button.visible = game.get("favorite", false)
 	visible = true
 	_show_menu(_play_button)
 
@@ -149,6 +154,13 @@ func _on_play_pressed() -> void:
 	visible = false
 	closed.emit()
 	play_requested.emit(_game_id)
+
+
+func _on_move_pressed() -> void:
+	Sfx.play("select")
+	visible = false
+	closed.emit()
+	move_requested.emit(_game_id)
 
 
 func _on_save_pressed() -> void:

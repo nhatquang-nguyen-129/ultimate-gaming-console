@@ -23,6 +23,8 @@ const PAD_INK: Color = Color(0.08, 0.09, 0.12, 1.0)
 const KEY_FILL: Color = Color(1, 1, 1, 0.1)
 const KEY_BORDER: Color = Color(1, 1, 1, 0.75)
 const KEY_INK: Color = Color(1, 1, 1, 0.95)
+# Các "chữ" thực ra là ký hiệu vẽ bằng nét (xem _draw_symbol): biểu tượng luôn vuông / tròn.
+const SYMBOLS: Array[String] = ["cross", "circle", "square", "triangle", "left", "right"]
 
 @export var action: String = "ui_accept":
 	set = _set_action
@@ -59,7 +61,7 @@ func _refresh() -> void:
 	# Chữ dài (Enter, View) nhỏ hơn chữ một ký tự (A, M) một chút cho cân.
 	_font_size = int(glyph_height * (0.5 if _text.length() <= 2 else 0.42))
 	var width: float = glyph_height
-	if _shape != "round":
+	if _shape != "round" and not SYMBOLS.has(_text):
 		var text_width: float = (
 			FONT.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size).x
 		)
@@ -77,7 +79,7 @@ func _draw() -> void:
 	match _shape:
 		"round":
 			draw_circle(center, glyph_height / 2.0, PAD_FILL, true, -1.0, true)
-			if not _draw_ps_symbol(center, glyph_height * 0.22):
+			if not _draw_symbol(center, glyph_height * 0.22, PAD_INK):
 				_draw_centered_text(center, PAD_INK)
 		"pill":
 			draw_style_box(_make_box(PAD_FILL, Color.TRANSPARENT, glyph_height / 2.0, 0), rect)
@@ -87,25 +89,24 @@ func _draw() -> void:
 			var box := _make_box(KEY_FILL, KEY_BORDER, 6.0, 2)
 			box.border_width_bottom = 4
 			draw_style_box(box, rect)
-			_draw_centered_text(center - Vector2(0, 1), KEY_INK)
+			if not _draw_symbol(center - Vector2(0, 1), glyph_height * 0.2, KEY_INK):
+				_draw_centered_text(center - Vector2(0, 1), KEY_INK)
 
 
-# Vẽ ký hiệu PlayStation bằng nét. Trả về false nếu _text không phải ký hiệu (khi đó vẽ chữ).
-func _draw_ps_symbol(center: Vector2, r: float) -> bool:
+# Vẽ ký hiệu bằng nét (PlayStation ✕ ○ □ △, mũi tên ◀ ▶).
+# Trả về false nếu _text không phải ký hiệu (khi đó vẽ chữ).
+func _draw_symbol(center: Vector2, r: float, ink: Color) -> bool:
 	var width: float = maxf(2.0, glyph_height * 0.08)
 	match _text:
 		"cross":
-			draw_line(center + Vector2(-r, -r), center + Vector2(r, r), PAD_INK, width, true)
-			draw_line(center + Vector2(-r, r), center + Vector2(r, -r), PAD_INK, width, true)
+			draw_line(center + Vector2(-r, -r), center + Vector2(r, r), ink, width, true)
+			draw_line(center + Vector2(-r, r), center + Vector2(r, -r), ink, width, true)
 		"circle":
-			draw_arc(center, r, 0.0, TAU, 32, PAD_INK, width, true)
+			draw_arc(center, r, 0.0, TAU, 32, ink, width, true)
 		"square":
 			var side: float = r * 1.7
 			draw_rect(
-				Rect2(center - Vector2(side, side) / 2.0, Vector2(side, side)),
-				PAD_INK,
-				false,
-				width
+				Rect2(center - Vector2(side, side) / 2.0, Vector2(side, side)), ink, false, width
 			)
 		"triangle":
 			var points := PackedVector2Array(
@@ -116,7 +117,17 @@ func _draw_ps_symbol(center: Vector2, r: float) -> bool:
 					center + Vector2(0, -r * 1.05),
 				]
 			)
-			draw_polyline(points, PAD_INK, width, true)
+			draw_polyline(points, ink, width, true)
+		"left", "right":
+			var sign: float = -1.0 if _text == "left" else 1.0
+			var arrow := PackedVector2Array(
+				[
+					center + Vector2(sign * r * 1.0, 0),
+					center + Vector2(-sign * r * 0.7, -r * 0.95),
+					center + Vector2(-sign * r * 0.7, r * 0.95),
+				]
+			)
+			draw_colored_polygon(arrow, ink)
 		_:
 			return false
 	return true

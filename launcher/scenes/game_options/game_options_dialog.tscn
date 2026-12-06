@@ -84,6 +84,12 @@ layout_mode = 2
 text = "Rename"
 alignment = 0
 
+[node name="MoveButton" type="Button" parent="Center/Panel/VBox/MenuPage"]
+visible = false
+layout_mode = 2
+text = "Move in Favorites"
+alignment = 0
+
 [node name="ArtworkButton" type="Button" parent="Center/Panel/VBox/MenuPage"]
 layout_mode = 2
 text = "Change Artwork"

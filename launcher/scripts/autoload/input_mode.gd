@@ -34,8 +34,8 @@ const MOUSE_RECENT_MSEC: int = 150
 #   "key"   : keycap bàn phím (khung viền, chữ bên trong)
 #   "round" : nút tròn trên tay cầm (nền sáng, chữ hoặc ký hiệu tối)
 #   "pill"  : nút dạng viên thuốc (LB, RB, View...)
-# Ký hiệu PlayStation ("cross", "circle", "square", "triangle") được ButtonGlyph TỰ VẼ bằng nét,
-# vì font Be Vietnam Pro không có các ký tự ✕ ○ □ △.
+# Ký hiệu PlayStation ("cross", "circle", "square", "triangle") và mũi tên ("left", "right")
+# được ButtonGlyph TỰ VẼ bằng nét, vì font Be Vietnam Pro không có các ký tự ✕ ○ □ △ ◀ ▶.
 const KEYBOARD_GLYPHS: Dictionary = {
 	"ui_accept": ["key", "Enter"],
 	"ui_cancel": ["key", "Esc"],
@@ -44,6 +44,8 @@ const KEYBOARD_GLYPHS: Dictionary = {
 	"tab_prev": ["key", "Q"],
 	"tab_next": ["key", "E"],
 	"eject": ["key", "T"],
+	"ui_left": ["key", "left"],
+	"ui_right": ["key", "right"],
 }
 const XBOX_GLYPHS: Dictionary = {
 	"ui_accept": ["round", "A"],
@@ -53,6 +55,8 @@ const XBOX_GLYPHS: Dictionary = {
 	"tab_prev": ["pill", "LB"],
 	"tab_next": ["pill", "RB"],
 	"eject": ["pill", "View"],
+	"ui_left": ["round", "left"],
+	"ui_right": ["round", "right"],
 }
 const PLAYSTATION_GLYPHS: Dictionary = {
 	"ui_accept": ["round", "cross"],
@@ -62,6 +66,8 @@ const PLAYSTATION_GLYPHS: Dictionary = {
 	"tab_prev": ["pill", "L1"],
 	"tab_next": ["pill", "R1"],
 	"eject": ["pill", "Share"],
+	"ui_left": ["round", "left"],
+	"ui_right": ["round", "right"],
 }
 # Tên đọc được của ký hiệu PlayStation, dùng khi phải ghi gợi ý ngay trong câu chữ.
 const PLAYSTATION_NAMES: Dictionary = {
@@ -69,6 +75,8 @@ const PLAYSTATION_NAMES: Dictionary = {
 	"circle": "Circle",
 	"square": "Square",
 	"triangle": "Triangle",
+	"left": "Left",
+	"right": "Right",
 }
 
 var mode: Mode = Mode.KEYBOARD_MOUSE

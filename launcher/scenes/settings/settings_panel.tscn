@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/settings/settings_panel.gd" id="1_panel"]
+[ext_resource type="FontFile" path="res://assets/fonts/BeVietnamPro-Bold.ttf" id="2_bold"]
+
+[node name="SettingsPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 760.0
+offset_bottom = 560.0
+mouse_filter = 2
+script = ExtResource("1_panel")
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="Heading" type="Label" parent="VBox"]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("2_bold")
+theme_override_font_sizes/font_size = 72
+text = "Settings"
+
+[node name="SfxButton" type="Button" parent="VBox"]
+layout_mode = 2
+text = "Sound effects:   80%"
+alignment = 0
+
+[node name="ResetFavoritesButton" type="Button" parent="VBox"]
+layout_mode = 2
+text = "Sort Favorites by recent play"
+alignment = 0
+
+[node name="OpenDataButton" type="Button" parent="VBox"]
+layout_mode = 2
+text = "Open launcher data folder"
+alignment = 0
+
+[node name="VersionLabel" type="Label" parent="VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.73, 0.8, 1)
+theme_override_font_sizes/font_size = 18
+text = "RetroDisc"

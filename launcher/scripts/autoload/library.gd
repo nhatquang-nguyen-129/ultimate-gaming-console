@@ -4,7 +4,7 @@
 # Thư mục <thư viện>/games/<id>/art/ chỉ chứa ảnh của game.
 #
 # Cách dùng:
-#   Library.get_sorted_games()        -> danh sách game, chơi gần nhất lên đầu
+#   Library.get_home_games()          -> thứ tự trên Home: Favorite (ghim) trước, rồi Recent
 #   Library.add_game("Tên", "C:/Games/X/x.exe")
 #   Library.library_changed.connect(...)  -> được báo mỗi khi danh sách thay đổi
 extends Node
@@ -14,6 +14,8 @@ signal library_changed
 const FORMAT_VERSION: int = 1
 
 var games: Array[Dictionary] = []
+# Thứ tự Favorite do người dùng tự sắp (kéo thả / Move). Rỗng = xếp Favorite theo Recent.
+var favorite_order: Array[String] = []
 var last_error: String = ""
 
 
@@ -31,6 +33,7 @@ func art_dir(game_id: String) -> String:
 
 func load_library() -> void:
 	games.clear()
+	favorite_order.clear()
 	var path: String = library_file()
 	if not FileAccess.file_exists(path):
 		return  # chưa có thư viện: danh sách rỗng, sẽ tạo file khi thêm game đầu tiên
@@ -50,11 +53,16 @@ func load_library() -> void:
 			games.append(entry)
 		else:
 			push_warning("Library: bỏ qua một entry không hợp lệ: %s" % str(entry))
+	var order: Variant = parsed.get("favorite_order", [])
+	if order is Array:
+		for game_id: Variant in order:
+			favorite_order.append(str(game_id))
 
 
 func save_library() -> bool:
 	var error: Error = JsonFile.write(
-		library_file(), {"format_version": FORMAT_VERSION, "games": games}
+		library_file(),
+		{"format_version": FORMAT_VERSION, "games": games, "favorite_order": favorite_order}
 	)
 	if error != OK:
 		last_error = "Could not save the library (error %d)" % error
@@ -63,45 +71,63 @@ func save_library() -> bool:
 	return true
 
 
-# Game chơi gần nhất lên đầu; game chưa chơi xếp sau, game mới thêm trước.
-func get_sorted_games() -> Array[Dictionary]:
-	var result: Array[Dictionary] = games.duplicate()
-	result.sort_custom(_played_before)
+# Thứ tự game trên hàng tile ở Home:
+#   1. Game Favorite (được ghim): theo favorite_order nếu người dùng đã tự sắp,
+#      game Favorite chưa có trong favorite_order đứng đầu nhóm; còn lại theo Recent.
+#   2. Các game khác theo Recent.
+# "Recent" = hoạt động gần nhất: lần chơi gần nhất, hoặc lúc thêm vào nếu chưa chơi.
+func get_home_games() -> Array[Dictionary]:
+	var result: Array[Dictionary] = get_favorites()
+	result.append_array(_sorted_by_recent(games.filter(_is_not_favorite)))
 	return result
 
 
-# Danh sách game cho từng tab ở Home:
-#   "library"   : mọi game, xếp theo tên A→Z
-#   "recent"    : game đã từng chơi, chơi gần nhất lên đầu
-#   "favorites" : game được đánh dấu yêu thích, xếp theo tên
-func get_games(view: String) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	match view:
-		"recent":
-			for game: Dictionary in get_sorted_games():
-				if game.get("last_played") != null:
-					result.append(game)
-		"favorites":
-			for game: Dictionary in games:
-				if game.get("favorite", false):
-					result.append(game)
-			result.sort_custom(_title_before)
-		_:
-			result = games.duplicate()
-			result.sort_custom(_title_before)
-	return result
+# Các game Favorite theo đúng thứ tự hiển thị.
+func get_favorites() -> Array[Dictionary]:
+	var unordered: Array[Dictionary] = []
+	var ordered: Array[Dictionary] = []
+	for game: Dictionary in _sorted_by_recent(games.filter(_is_favorite)):
+		if favorite_order.has(game["id"]):
+			continue
+		unordered.append(game)
+	for game_id: String in favorite_order:
+		var game: Dictionary = find_game(game_id)
+		if not game.is_empty() and game.get("favorite", false):
+			ordered.append(game)
+	unordered.append_array(ordered)
+	return unordered
 
 
 func set_favorite(game_id: String, favorite: bool) -> bool:
 	var game: Dictionary = find_game(game_id)
 	if game.is_empty():
 		return false
+	var old_order: Array[String] = favorite_order.duplicate()
 	game["favorite"] = favorite
+	# Bỏ khỏi thứ tự tự sắp khi gỡ Favorite. Khi thêm, game mới tự đứng đầu nhóm (xem get_favorites).
+	favorite_order.erase(game_id)
 	if not save_library():
 		game["favorite"] = not favorite
+		favorite_order = old_order
 		return false
 	library_changed.emit()
 	return true
+
+
+# Lưu thứ tự Favorite mới (danh sách id theo thứ tự hiển thị), sau khi kéo thả hoặc Move.
+func set_favorite_order(ids: Array[String]) -> bool:
+	var old_order: Array[String] = favorite_order.duplicate()
+	favorite_order = ids.duplicate()
+	if not save_library():
+		favorite_order = old_order
+		return false
+	library_changed.emit()
+	return true
+
+
+# Bỏ thứ tự tự sắp: Favorite lại xếp theo Recent.
+func reset_favorite_order() -> bool:
+	return set_favorite_order([])
 
 
 # Cộng thêm thời gian chơi (giây) sau mỗi lần chơi. GameRunner gọi khi game thoát.
@@ -176,9 +202,12 @@ func remove_game(game_id: String) -> bool:
 	if index == -1:
 		return false
 	var removed: Dictionary = games[index]
+	var old_order: Array[String] = favorite_order.duplicate()
 	games.remove_at(index)
+	favorite_order.erase(game_id)
 	if not save_library():
 		games.insert(index, removed)
+		favorite_order = old_order
 		return false
 	_delete_game_folder(game_id)
 	Artwork.clear_cache(game_id)
@@ -223,17 +252,30 @@ func mark_played(game_id: String) -> void:
 	library_changed.emit()
 
 
-# Hàm so sánh cho sort_custom: trả về true nếu a phải đứng trước b.
-func _played_before(a: Dictionary, b: Dictionary) -> bool:
-	var a_played: String = "" if a.get("last_played") == null else str(a["last_played"])
-	var b_played: String = "" if b.get("last_played") == null else str(b["last_played"])
-	if a_played != b_played:
-		return a_played > b_played  # chuỗi ISO "2026-12-06T20:00:00" so sánh được như ngày giờ
-	return str(a.get("added_at", "")) > str(b.get("added_at", ""))
+func _is_favorite(game: Dictionary) -> bool:
+	return game.get("favorite", false)
 
 
-func _title_before(a: Dictionary, b: Dictionary) -> bool:
-	return str(a["title"]).naturalnocasecmp_to(str(b["title"])) < 0
+func _is_not_favorite(game: Dictionary) -> bool:
+	return not game.get("favorite", false)
+
+
+# Xếp theo hoạt động gần nhất (mới nhất lên đầu).
+func _sorted_by_recent(list: Array) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	result.assign(list)  # assign: chép sang mảng có kiểu Array[Dictionary]
+	result.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool: return _activity(a) > _activity(b)
+	)
+	return result
+
+
+# Thời điểm hoạt động gần nhất của game: lần chơi gần nhất, hoặc lúc thêm vào nếu chưa chơi.
+# Chuỗi ISO "2026-12-06T20:00:00" so sánh được trực tiếp như ngày giờ.
+func _activity(game: Dictionary) -> String:
+	var added: String = str(game.get("added_at", ""))
+	var played: String = "" if game.get("last_played") == null else str(game["last_played"])
+	return played if played > added else added
 
 
 # Tạo id từ tên game: "Age of Empires II" -> "age-of-empires-ii"; trùng thì thêm "-2", "-3"...

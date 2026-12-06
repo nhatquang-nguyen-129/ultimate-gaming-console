@@ -7,7 +7,7 @@
 Một **launcher game kiểu console** chạy trên PC Windows. Mục tiêu là cảm giác dùng console:
 
 - Bật máy là vào thẳng launcher toàn màn hình.
-- Giao diện Home kiểu console hiện đại: **ảnh nền lớn đổi theo game đang chọn**, **hàng tile game** ngang, **hàng thẻ lớn** bên dưới (xem mục 7).
+- Giao diện Home kiểu console hiện đại: **ảnh nền lớn đổi theo game đang chọn**, **hàng tile game** ngang ở cuối màn hình, 2 tab Library / Settings (xem mục 7).
 - Điều khiển được bằng **chuột + bàn phím** và **gamepad** (xem mục 7.3).
 
 **Launcher chỉ QUẢN LÝ và CHẠY game, KHÔNG tự cài game.**
@@ -61,8 +61,8 @@ Nền tảng: **chỉ Windows 10/11**.
    │  ├─ boot/                  # Màn hình khởi động (logo + âm thanh)
    │  ├─ home/                  # Màn hình chính: ảnh nền + 2 hàng
    │  ├─ add_game/              # Card "+": chọn exe, chờ đĩa, chờ cài, gợi ý shortcut
-   │  ├─ game_options/          # Menu tùy chọn của tile: Play / Rename / Change Artwork / Remove from Library
-   │  ├─ settings/              # Menu cài đặt
+   │  ├─ game_options/          # Menu tùy chọn của tile: Play / Rename / Move in Favorites / Change Artwork / Remove from Library
+   │  ├─ settings/              # Nội dung tab Settings (SettingsPanel)
    │  └─ components/            # GameTile, ButtonGlyph, PromptBar, Toast...
    ├─ scripts/
    │  ├─ autoload/              # Singleton toàn cục (xem mục 5)
@@ -190,7 +190,8 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
       "play_time": 0,
       "favorite": false
     }
-  ]
+  ],
+  "favorite_order": ["age-of-empires-ii"]
 }
 ```
 - `launch.kind`: luôn là `"exe"` (giữ trường này để mở rộng về sau). Entry có kind khác bị từ chối khi chạy, kèm thông báo thân thiện.
@@ -198,7 +199,8 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
 - `working_dir` để trống = thư mục chứa `target`.
 - `wait_process`: tên exe thật cần theo dõi, để trống nếu không cần.
 - `id`: tạo từ tên game (slug), thêm hậu tố `-2`, `-3` nếu trùng.
-- `play_time`: tổng số giây đã chơi. `favorite`: hiện trong tab Favorites. Entry cũ thiếu 2 trường này được coi là `0` / `false`.
+- `play_time`: tổng số giây đã chơi. `favorite`: game được ghim lên đầu hàng tile, có ★. Entry cũ thiếu 2 trường này được coi là `0` / `false`.
+- `favorite_order`: thứ tự game Favorite do người dùng tự sắp (kéo thả / Move). Rỗng = Favorite xếp theo Recent. Game vừa được đánh dấu Favorite mà chưa có trong danh sách thì đứng đầu nhóm Favorite.
 - **"Remove from Library" chỉ gỡ game khỏi launcher:** xóa entry + thư mục `games/<id>/` của launcher (chỉ chứa ảnh), **tuyệt đối không đụng tới file game trên ổ**. Launcher không có chức năng xóa / gỡ cài đặt game.
 
 ### 6.3 `settings.json`
@@ -225,7 +227,7 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
 ### 7.2 Home
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ RetroDisc  [LB] Library  Recent  Favorites [RB]   💿  13:45  │  ← TopBar (3 tab)
+│ RetroDisc  [LB] Library  Settings [RB]      DISC LABEL 13:45 │  ← TopBar (2 tab)
 │                                                              │
 │  ẢNH BÌA 1920×1080 CỦA GAME ĐANG CHỌN PHỦ TOÀN MÀN HÌNH       │  ← Hero (tối dần bên trái + dưới)
 │                                                              │
@@ -233,19 +235,30 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
 │  Tên Game Rất To                                             │  ← TitleLabel
 │  (EXE) (3 PLAYS) (FAVORITE)                                  │  ← Chips
 │  Played today  ·  1 h 30 min in total                        │  ← PlayedLabel
-│  ( Play )  ( Options )  ( ♥ )                                │  ← Actions
+│  ( Play )  ( Options )  ( ★ )                                │  ← Actions (ô Add a Game: không có)
 │                                                              │
 │ ╔══════════╗ ┌──────┐┌──────┐┌──────┐┌──────┐┌──────┐        │  ← GameRow (tile 16:9)
-│ ║ ĐANG CHỌN║ │      ││      ││      ││      ││ [+]  │        │
+│ ║★ĐANG CHỌN║ │★     ││      ││      ││      ││      │        │
 │ ╚══════════╝ └──────┘└──────┘└──────┘└──────┘└──────┘        │
-│ A Play   X Options   Y Favorite   LB RB Tabs           3 / 12│  ← PromptLabel, CounterLabel
+│ A Play   X Options   Y Favorite   LB RB Tabs           3 / 12│  ← PromptBar, CounterLabel
 └──────────────────────────────────────────────────────────────┘
 ```
 - **Hero**: ảnh bìa của game đang chọn (2 `TextureRect` chồng nhau, crossfade). Trong lúc chờ bản `full` thì hiện tạm bản `thumb`. Không có ảnh thì dùng dải màu.
-- **Tab**: `Library` = mọi game xếp theo tên A→Z, cuối hàng có tile **[ + ] Add Game**. `Recent` = game đã chơi, mới nhất lên đầu. `Favorites` = game được đánh dấu ♥. Mỗi tab nhớ game đang chọn.
+- **Tab**: chỉ có `Library` và `Settings`.
+  - `Library`: hàng tile theo thứ tự **[ + ] Add a Game → game Favorite (ghim) → các game khác theo Recent** (`Library.get_home_games()`). "Recent" = hoạt động gần nhất: lần chơi gần nhất, hoặc lúc thêm vào nếu chưa chơi. Mở launcher thì chọn sẵn game đầu tiên (ngay sau ô Add a Game).
+  - `Settings` (`scenes/settings/settings_panel`): thay chỗ InfoBox + GameRow. Bản tối thiểu: âm lượng hiệu ứng, sắp lại Favorite theo Recent, mở thư mục dữ liệu, phiên bản. Mở rộng ở Giai đoạn 5. Các mục là Button dùng hệ thống focus; B = về tab Library.
+- **Ô Add a Game**: màu xanh nhấn, luôn ở đầu hàng, **không có nút Play / Options / ★** (bấm A trên ô là mở hộp thoại).
+- **Favorite**: Y / F hoặc nút ★ để đánh dấu / bỏ. Tile Favorite có **huy hiệu ★ ở góc trên bên trái** (vẽ bằng đa giác). Mặc định Favorite xếp theo Recent; người dùng đổi vị trí bằng:
+  - **Kéo thả chuột**: kéo một tile Favorite thả lên tile Favorite khác (drag & drop có sẵn của Godot). Click chuột tính khi thả nút để không lẫn với kéo.
+  - **Chế độ Move** (dùng được với tay cầm): Options → **Move in Favorites** → ←/→ đổi chỗ trong nhóm Favorite, A = lưu, B = hủy. Tile đang di chuyển có viền màu nhấn.
+  - Settings → **Sort Favorites by recent play** bỏ thứ tự tự sắp.
 - **GameRow**: tile 16:9 ở cuối màn hình. Tile đang chọn to hơn, viền trắng, luôn nằm ở lề trái; tile phía trước trượt ra ngoài mép trái. Cuộn mượt bằng Tween (easing out cubic).
-- **Hai vùng điều khiển**: hàng tile (trái/phải chọn game, A = Play) và hàng nút Play / Options / ♥ (bấm lên để vào, xuống hoặc B để ra). Các nút này `focus_mode = None`; Home tự vẽ vòng sáng `ActionHighlight`.
-- **TopBar**: tên launcher, tab, đồng hồ, biểu tượng đĩa khi có đĩa trong ổ.
+- **Hai vùng điều khiển**:
+  - **ROW (chọn tự do)**: trái/phải hoặc rê chuột để chọn card.
+  - **ACTIONS (card bị khóa)**: A / Enter / click vào card đang chọn (hoặc bấm lên) để **khóa card**, nút Play được chọn sẵn. Trái/phải chọn Play / Options / ★, A = bấm nút; gợi ý A ghi đúng tên nút. Khi khóa, rê chuột hay lăn chuột **không** làm lựa chọn trôi sang card khác. Thoát khóa: B / Esc, hoặc click sang card khác (card đó được chọn luôn).
+  - Ô Add a Game không khóa: A là mở hộp thoại ngay.
+  - Các nút Play / Options / ★ `focus_mode = None`; Home tự vẽ vòng sáng `ActionHighlight`. Click thẳng vào nút thì bấm được ở cả hai vùng.
+- **TopBar**: tên launcher, tab, đồng hồ, tên đĩa khi có đĩa trong ổ.
 
 ### 7.3 Điều khiển: chuột + bàn phím + gamepad
 Mọi màn hình **trong launcher** đều dùng được cả hai loại. Code chỉ dùng **action** trong Input Map, không xử lý phím/nút thô. Các action bổ sung được **đăng ký bằng code** trong `InputMode._register_actions()` (dễ đọc hơn định dạng của `project.godot`); muốn đổi phím thì sửa ở đó.
@@ -256,12 +269,12 @@ Mọi màn hình **trong launcher** đều dùng được cả hai loại. Code 
 | `ui_accept` | Enter, Space | Click trái | A |
 | `ui_cancel` (quay lại) | Esc, Backspace | Nút Back của chuột | B |
 | `options` (menu của game) | M | Click phải | X (Square) |
-| `favorite` (đánh dấu ♥) | F | — | Y (Triangle) |
-| `tab_prev` / `tab_next` | Q / E | Click vào tab | LB / RB |
+| `favorite` (đánh dấu ★, ghim lên đầu) | F | — | Y (Triangle) |
+| `tab_prev` / `tab_next` (Library / Settings) | Q / E | Click vào tab | LB / RB |
 | `eject` | T | — | Select/View |
 | `home_combo` | — | — | Giữ Select + Start |
 
-- **Chuột trỏ là chọn**: rê chuột lên tile thì chọn tile đó; click tile đang chọn để chơi. Chỉ xử lý hover khi chuột **thật sự di chuyển**, để không giành lựa chọn khi đang dùng gamepad.
+- **Chuột trỏ là chọn**: rê chuột lên tile thì chọn tile đó; click tile đang chọn để khóa card, rồi click Play để chơi. Chỉ xử lý hover khi chuột **thật sự di chuyển**, để không giành lựa chọn khi đang dùng gamepad.
 - **`InputMode`**: tự nhận thiết bị vừa dùng, **không cần nút chuyển chế độ**. Dùng gamepad thì ẩn con trỏ, gợi ý nút đổi ngay sang biểu tượng tay cầm (Xbox: nút tròn A/B/X/Y, LB/RB; PlayStation: ✕ ○ □ △, L1/R1, chọn theo `Input.get_joy_name()`). Dùng chuột/phím thì hiện con trỏ, gợi ý dạng keycap **Enter / Esc / M…**. Bảng biểu tượng nằm trong `InputMode` (`KEYBOARD_GLYPHS`, `XBOX_GLYPHS`, `PLAYSTATION_GLYPHS`).
 - **Gợi ý nút trên màn hình** dùng 2 component: `ButtonGlyph` (tự vẽ biểu tượng của một action, ký hiệu PS vẽ bằng nét vì font không có) và `PromptBar` (hàng "[glyph] Chữ"; gợi ý cố định đặt bằng `fixed_prompts` trong `.tscn`, gợi ý đổi theo ngữ cảnh gọi `set_prompts()`). Khi cần nhắc nút trong một câu chữ thì dùng `InputMode.prompt_for(action)`.
 - Menu và popup dùng **hệ thống focus có sẵn** của Godot (`grab_focus()`, focus neighbor). Riêng hàng tile ở Home tự viết logic cuộn.

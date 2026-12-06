@@ -21,7 +21,8 @@ var volume: float = 0.8:
 	set(value):
 		volume = clampf(value, 0.0, 1.0)
 		for player: AudioStreamPlayer in _players.values():
-			player.volume_db = linear_to_db(volume)
+			# linear_to_db(0) = -inf, nên tắt tiếng thì đặt hẳn -80 dB (coi như im lặng).
+			player.volume_db = linear_to_db(volume) if volume > 0.0 else -80.0
 
 var _players: Dictionary = {}
 
@@ -33,7 +34,7 @@ func _ready() -> void:
 		var player := AudioStreamPlayer.new()
 		player.stream = SOUNDS[sound_name]
 		player.max_polyphony = 4  # cho phép các tiếng "tích" chồng nhau khi cuộn nhanh
-		player.volume_db = linear_to_db(volume)
+		player.volume_db = linear_to_db(volume) if volume > 0.0 else -80.0
 		add_child(player)
 		_players[sound_name] = player
 

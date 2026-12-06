@@ -3,15 +3,23 @@
 # Bố cục (xem home.tscn):
 #   HeroBack/HeroFront : ảnh bìa 1920×1080 của game đang chọn, phủ toàn màn hình
 #                        (2 lớp chồng nhau để crossfade)
-#   TopBar             : tên launcher + 3 tab (Library / Recent / Favorites) + đồng hồ
-#   InfoBox            : dòng phụ, tên game rất to, chip, "Played…", nút Play / Options / ♥
+#   TopBar             : tên launcher + 2 tab (Library / Settings) + đĩa + đồng hồ
+#   InfoBox            : dòng phụ, tên game rất to, chip, "Played…", nút Play / Options / ★
 #   GameRow/Track      : hàng tile 16:9 ở cuối màn hình, tile đang chọn luôn nằm bên trái
-#   PromptLabel        : gợi ý nút ở đáy màn hình, CounterLabel: "3 / 12"
+#   PromptBar          : gợi ý nút ở đáy màn hình, CounterLabel: "3 / 12"
+#   SettingsPanel      : nội dung tab Settings (thay cho InfoBox + GameRow khi ở tab này)
 #   AddGameDialog, GameOptionsDialog, Toast: hộp thoại và thông báo
 #
-# Có 2 "vùng điều khiển" (zone):
-#   ROW     : trái/phải chọn game, A = Play
-#   ACTIONS : (bấm lên từ ROW) trái/phải chọn nút Play / Options / ♥, A = bấm nút
+# Thứ tự tile ở tab Library: [+] Add a Game → game Favorite (ghim, có ★) → game khác theo Recent
+# (xem Library.get_home_games). Game Favorite đổi vị trí được bằng kéo thả chuột,
+# hoặc Options → Move in Favorites rồi ←/→ (chế độ Move, dùng được với tay cầm).
+#
+# Có 2 "vùng điều khiển" (zone) ở tab Library:
+#   ROW     : chọn tự do: trái/phải (hoặc rê chuột) để chọn game.
+#   ACTIONS : card đang chọn bị KHÓA: A / Enter / click card (hoặc bấm lên) để vào.
+#             Trái/phải chọn nút Play / Options / ★, A = bấm nút. Rê chuột qua card khác
+#             không làm lựa chọn trôi đi. B / Esc hoặc click sang card khác để thoát khóa.
+#   Ô Add a Game không khóa: bấm A là mở hộp thoại thêm game ngay.
 #
 # Home không tự đọc file hay chạy game: nó gọi autoload (Library, Artwork, GameRunner)
 # và lắng nghe signal của chúng.
@@ -20,7 +28,7 @@
 # - _process(delta) được Godot gọi MỖI KHUNG HÌNH (~60 lần/giây), delta = số giây từ khung trước.
 # - Ở đây ta "hỏi" trạng thái nút trong _process (polling) thay vì chờ sự kiện, để có
 #   hiệu ứng giữ nút thì tự cuộn liên tục cho cả bàn phím lẫn gamepad.
-# - Các nút Play/Options/♥ đặt focus_mode = None: Home tự quản lý nút nào đang chọn (vẽ
+# - Các nút Play/Options/★ đặt focus_mode = None: Home tự quản lý nút nào đang chọn (vẽ
 #   vòng sáng ActionHighlight), để một lần bấm A không bị Godot và Home xử lý 2 lần.
 extends Control
 
@@ -41,19 +49,19 @@ const REPEAT_RATE: float = 0.09
 
 const TABS: Array[Dictionary] = [
 	{"id": "library", "title": "Library"},
-	{"id": "recent", "title": "Recent"},
-	{"id": "favorites", "title": "Favorites"},
+	{"id": "settings", "title": "Settings"},
 ]
 const ACCENT_COLORS: Array = [Color("#3dd6f5"), Color("#06202b")]
 const NEUTRAL_COLORS: Array = [Color("#3a4a63"), Color("#0b0f17")]
 
 var _tab_index: int = 0
 var _zone: Zone = Zone.ROW
-var _items: Array[Dictionary] = []  # dữ liệu các tile của tab hiện tại
+var _items: Array[Dictionary] = []  # dữ liệu các tile trên hàng
 var _tiles: Array[GameTile] = []
 var _index: int = 0  # tile đang chọn
 var _action_index: int = 0  # nút đang chọn trong vùng ACTIONS
-var _selected_id_per_tab: Dictionary = {}  # nhớ game đang chọn của từng tab
+# Chế độ Move: đang đổi vị trí một game Favorite bằng ←/→ (A = lưu, B = hủy).
+var _moving: bool = false
 var _fallback_heroes: Dictionary = {}  # id -> ảnh nền dải màu (cache)
 var _shown_hero_key: String = ""
 
@@ -66,9 +74,7 @@ var _ignore_input_until_frame: int = -1
 
 @onready var _hero_back: TextureRect = $HeroBack
 @onready var _hero_front: TextureRect = $HeroFront
-@onready var _tab_buttons: Array[Button] = [
-	$TopBar/Tabs/LibraryTab, $TopBar/Tabs/RecentTab, $TopBar/Tabs/FavoritesTab
-]
+@onready var _tab_buttons: Array[Button] = [$TopBar/Tabs/LibraryTab, $TopBar/Tabs/SettingsTab]
 @onready var _clock_label: Label = $TopBar/ClockLabel
 @onready var _disc_label: Label = $TopBar/DiscLabel
 @onready var _meta_label: Label = $InfoBox/MetaLabel
@@ -85,6 +91,9 @@ var _chips: Array[Label] = [$InfoBox/Chips/Chip1, $InfoBox/Chips/Chip2, $InfoBox
 # khi người dùng chuyển giữa chuột/phím và gamepad, xem button_glyph.gd.
 @onready var _prompt_bar: PromptBar = $PromptBar
 @onready var _counter_label: Label = $CounterLabel
+@onready var _info_box: VBoxContainer = $InfoBox
+@onready var _game_row: Control = $GameRow
+@onready var _settings_panel: SettingsPanel = $SettingsPanel
 @onready var _toast: Toast = $Toast
 @onready var _add_dialog: AddGameDialog = $AddGameDialog
 @onready var _options_dialog: GameOptionsDialog = $GameOptionsDialog
@@ -118,6 +127,8 @@ func _ready() -> void:
 	_add_dialog.closed.connect(_on_dialog_closed)
 	_options_dialog.closed.connect(_on_dialog_closed)
 	_options_dialog.play_requested.connect(_launch_game)
+	_options_dialog.move_requested.connect(_start_move)
+	_settings_panel.message_requested.connect(func(text: String) -> void: _toast.show_message(text))
 	_options_dialog.game_renamed.connect(
 		func(title: String) -> void: _toast.show_message("Renamed to %s" % title)
 	)
@@ -129,7 +140,7 @@ func _ready() -> void:
 
 	_update_clock()
 	_update_tab_visuals()
-	_rebuild("", 0)
+	_rebuild("", 1)  # mở launcher: chọn sẵn game đầu tiên (ngay sau ô Add a Game)
 
 	# Báo lỗi đọc file cấu hình (nếu có) thay vì im lặng.
 	for error: String in [Settings.last_error, Library.last_error]:
@@ -141,13 +152,19 @@ func _process(delta: float) -> void:
 	if not _can_handle_input():
 		_held_dir = Vector2i.ZERO
 		return
+	if _is_settings_tab():
+		_process_settings_tab()
+		return
+	if _moving:
+		_process_move_mode()
+		return
 	_handle_direction(delta)
 
 	if Input.is_action_just_pressed("ui_accept"):
 		if _zone == Zone.ACTIONS:
 			_press_action(_visible_actions()[_action_index])
 		else:
-			_activate_current()
+			_select_current()
 	elif Input.is_action_just_pressed("ui_cancel"):
 		_go_back()
 	elif Input.is_action_just_pressed("options"):
@@ -173,7 +190,25 @@ func _can_handle_input() -> bool:
 	)
 
 
-# --- Dựng hàng game của tab hiện tại -------------------------------------------------
+# Ở tab Settings: các mục là Button, Godot tự xử lý lên/xuống/A (hệ thống focus).
+# Home chỉ lo chuyển tab, Back (về tab Library) và mở khay đĩa.
+func _process_settings_tab() -> void:
+	if Input.is_action_just_pressed("tab_prev"):
+		_select_tab(_tab_index - 1)
+	elif Input.is_action_just_pressed("tab_next"):
+		_select_tab(_tab_index + 1)
+	elif Input.is_action_just_pressed("ui_cancel"):
+		Sfx.play("back")
+		_select_tab(0)
+	elif Input.is_action_just_pressed("eject"):
+		_eject_disc()
+
+
+func _is_settings_tab() -> bool:
+	return TABS[_tab_index]["id"] == "settings"
+
+
+# --- Dựng hàng game ---------------------------------------------------------------
 
 
 # select_id: id muốn chọn sau khi dựng. Không tìm thấy thì chọn vị trí fallback_index.
@@ -183,22 +218,18 @@ func _rebuild(select_id: String, fallback_index: int) -> void:
 		tile.queue_free()  # xóa node (giống del, nhưng Godot xóa an toàn ở cuối khung hình)
 	_tiles.clear()
 	_items.clear()
+	_moving = false
 
-	var tab_id: String = TABS[_tab_index]["id"]
-	for game: Dictionary in Library.get_games(tab_id):
-		(
-			_items
-			. append(
-				{
-					"kind": "game",
-					"id": game["id"],
-					"title": game["title"],
-					"colors": Artwork.colors_for(game["id"]),
-				}
-			)
-		)
-	if tab_id == "library":
-		_items.append({"kind": "add", "id": "_add", "title": "Add Game", "colors": ACCENT_COLORS})
+	_items.append({"kind": "add", "id": "_add", "title": "Add a Game", "colors": ACCENT_COLORS})
+	for game: Dictionary in Library.get_home_games():
+		var item: Dictionary = {
+			"kind": "game",
+			"id": game["id"],
+			"title": game["title"],
+			"colors": Artwork.colors_for(game["id"]),
+			"favorite": game.get("favorite", false),
+		}
+		_items.append(item)
 
 	for i in _items.size():
 		var item: Dictionary = _items[i]
@@ -209,6 +240,7 @@ func _rebuild(select_id: String, fallback_index: int) -> void:
 		tile.clicked.connect(_on_tile_clicked)
 		tile.options_requested.connect(_on_tile_options_requested)
 		tile.wheel_scrolled.connect(_on_tile_wheel_scrolled)
+		tile.favorite_dropped.connect(_on_favorite_dropped)
 		_tiles.append(tile)
 		if item["kind"] == "game":
 			_apply_thumb(tile)
@@ -296,6 +328,7 @@ func _select_action(new_index: int) -> void:
 		return
 	_action_index = new_index
 	Sfx.play("move")
+	_update_prompts()
 	_update_action_highlight()
 
 
@@ -303,33 +336,54 @@ func _select_tab(new_tab: int) -> void:
 	new_tab = posmod(new_tab, TABS.size())  # vòng tròn: từ tab cuối sang tab đầu
 	if new_tab == _tab_index:
 		return
-	_selected_id_per_tab[_tab_index] = _current_id()
+	if _moving:
+		_cancel_move()
 	_tab_index = new_tab
 	_zone = Zone.ROW
 	Sfx.play("move")
 	_update_tab_visuals()
-	_rebuild(_selected_id_per_tab.get(_tab_index, ""), 0)
+	_apply_tab_view()
+
+
+# Tab Library: hiện InfoBox + hàng tile. Tab Settings: hiện SettingsPanel thay vào chỗ đó.
+func _apply_tab_view() -> void:
+	var settings: bool = _is_settings_tab()
+	_info_box.visible = not settings
+	_game_row.visible = not settings
+	_counter_label.visible = not settings
+	_settings_panel.visible = settings
+	if settings:
+		_settings_panel.open()  # đặt focus vào mục đầu tiên
+	else:
+		get_viewport().gui_release_focus()  # bỏ focus khỏi các nút của Settings
+	_refresh(false)
 
 
 # --- Hành động -------------------------------------------------------------------
 
 
-func _activate_current() -> void:
+# A / Enter / click trên card đang chọn: card game thì khóa card (vào hàng nút, chọn sẵn Play),
+# ô Add a Game thì mở hộp thoại thêm game.
+func _select_current() -> void:
 	var item: Dictionary = _current_item()
 	if item.is_empty():
 		return
+	Sfx.play("select")
 	if item["kind"] == "add":
-		Sfx.play("select")
 		_add_dialog.open()
 	else:
-		_launch_game(item["id"])
+		_zone = Zone.ACTIONS
+		_action_index = 0  # nút Play
+		_refresh(true)
 
 
 func _press_action(button: Button) -> void:
 	if not _can_handle_input():
 		return
 	if button == _play_button:
-		_activate_current()
+		var item: Dictionary = _current_item()
+		if item.get("kind") == "game":
+			_launch_game(item["id"])
 	elif button == _options_button:
 		_open_options()
 	elif button == _favorite_button:
@@ -346,11 +400,12 @@ func _launch_game(game_id: String) -> void:
 
 
 func _go_back() -> void:
-	# Back ở hàng nút: xuống lại hàng game. Ở hàng game: về game đầu tiên.
+	# Back ở hàng nút: xuống lại hàng game. Ở hàng game: về game đầu tiên (sau ô Add a Game).
+	var first_game: int = 1 if _items.size() > 1 else 0
 	if _zone == Zone.ACTIONS:
 		_zone = Zone.ROW
-	elif _index != 0:
-		_index = 0
+	elif _index != first_game:
+		_index = first_game
 	else:
 		return
 	Sfx.play("back")
@@ -382,6 +437,103 @@ func _toggle_favorite() -> void:
 		_toast.show_message("Added %s to Favorites" % game["title"])
 	else:
 		_toast.show_message("Removed %s from Favorites" % game["title"])
+
+
+# --- Đổi vị trí game Favorite --------------------------------------------------------
+
+
+# Số game Favorite: chúng nằm liền nhau ở vị trí 1..count (ngay sau ô Add a Game).
+func _favorite_count() -> int:
+	var count: int = 0
+	for item: Dictionary in _items:
+		if item.get("favorite", false):
+			count += 1
+	return count
+
+
+# Danh sách id các game Favorite theo thứ tự đang hiển thị.
+func _favorite_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for item: Dictionary in _items:
+		if item.get("favorite", false):
+			ids.append(item["id"])
+	return ids
+
+
+# Vào chế độ Move cho một game Favorite (từ Options → Move in Favorites).
+func _start_move(game_id: String) -> void:
+	for i in _items.size():
+		if _items[i]["id"] == game_id and _items[i].get("favorite", false):
+			_index = i
+			_zone = Zone.ROW
+			_moving = true
+	if not _moving:
+		return
+	for tile: GameTile in _tiles:
+		tile.drag_enabled = false
+		tile.set_moving(tile.index == _index)
+	_refresh(true)
+
+
+func _process_move_mode() -> void:
+	if Input.is_action_just_pressed("ui_left"):
+		_move_step(-1)
+	elif Input.is_action_just_pressed("ui_right"):
+		_move_step(1)
+	elif Input.is_action_just_pressed("ui_accept"):
+		_commit_move()
+	elif Input.is_action_just_pressed("ui_cancel"):
+		Sfx.play("back")
+		_cancel_move()
+
+
+# Đổi chỗ game đang di chuyển với game Favorite bên cạnh (không ra khỏi nhóm Favorite).
+func _move_step(direction: int) -> void:
+	var target: int = _index + direction
+	if target < 1 or target > _favorite_count():
+		return
+	var item: Dictionary = _items[_index]
+	_items[_index] = _items[target]
+	_items[target] = item
+	var tile: GameTile = _tiles[_index]
+	_tiles[_index] = _tiles[target]
+	_tiles[target] = tile
+	_tiles[_index].index = _index
+	_tiles[target].index = target
+	_index = target
+	Sfx.play("move")
+	_refresh(true)
+
+
+func _commit_move() -> void:
+	_moving = false
+	if not Library.set_favorite_order(_favorite_ids()):
+		_toast.show_message(Library.last_error)
+		_rebuild(_current_id(), _index)
+		return
+	Sfx.play("select")
+	_toast.show_message("Favorites order saved")  # Library phát library_changed → dựng lại hàng
+
+
+func _cancel_move() -> void:
+	_moving = false
+	_rebuild(_current_id(), _index)  # dựng lại theo thứ tự đã lưu trong Library
+
+
+# Kéo một tile Favorite (source_id) và thả lên tile Favorite khác: chèn vào vị trí đó.
+func _on_favorite_dropped(source_id: String, target: GameTile) -> void:
+	if not _can_handle_input() or _moving:
+		return
+	var ids: Array[String] = _favorite_ids()
+	var target_position: int = ids.find(str(target.data["id"]))
+	if not ids.has(source_id) or target_position == -1:
+		return
+	ids.erase(source_id)
+	ids.insert(target_position, source_id)
+	if not Library.set_favorite_order(ids):
+		_toast.show_message(Library.last_error)
+		return
+	Sfx.play("select")
 
 
 # --- Cập nhật hiển thị -----------------------------------------------------------
@@ -455,25 +607,12 @@ func _update_info() -> void:
 		if play_time > 0:
 			played += "   ·   %s in total" % _duration_text(play_time)
 		_played_label.text = played
-		_play_button.text = "Play"
-		_favorite_button.text = "♥" if game.get("favorite", false) else "♡"
-	elif kind == "add":
+		_favorite_button.text = "★" if game.get("favorite", false) else "☆"
+	else:
 		_meta_label.text = "LIBRARY"
-		_title_label.text = "Add Game"
+		_title_label.text = "Add a Game"
 		_set_chips([])
 		_played_label.text = "Find installed games, choose an .exe file or install from disc"
-		_play_button.text = "Open"
-	else:
-		var tab_id: String = TABS[_tab_index]["id"]
-		_meta_label.text = str(TABS[_tab_index]["title"]).to_upper()
-		_title_label.text = "Nothing here yet"
-		_set_chips([])
-		if tab_id == "favorites":
-			_played_label.text = (
-				"Press %s on a game to add it to your favorites" % InputMode.prompt_for("favorite")
-			)
-		else:
-			_played_label.text = "Games you play will show up here"
 
 	var actions: Array[Button] = _visible_actions()
 	_play_button.visible = actions.has(_play_button)
@@ -485,7 +624,8 @@ func _update_info() -> void:
 	for entry: Dictionary in _items:
 		if entry["kind"] == "game":
 			game_count += 1
-	_counter_label.text = "%d / %d" % [_index + 1, game_count] if kind == "game" else ""
+	# Ô Add a Game ở vị trí 0, nên game thứ nhất có _index = 1.
+	_counter_label.text = "%d / %d" % [_index, game_count] if kind == "game" else ""
 
 
 func _set_chips(texts: Array) -> void:
@@ -500,14 +640,12 @@ func _visible_actions() -> Array[Button]:
 	match _current_item().get("kind", ""):
 		"game":
 			return [_play_button, _options_button, _favorite_button]
-		"add":
-			return [_play_button]
-	return []
+	return []  # ô Add a Game không có nút: bấm A trên ô là mở hộp thoại
 
 
 func _update_action_highlight() -> void:
 	var actions: Array[Button] = _visible_actions()
-	if _zone != Zone.ACTIONS or actions.is_empty():
+	if _zone != Zone.ACTIONS or actions.is_empty() or _is_settings_tab():
 		_action_highlight.visible = false
 		return
 	var button: Button = actions[clampi(_action_index, 0, actions.size() - 1)]
@@ -519,6 +657,8 @@ func _update_action_highlight() -> void:
 # Ảnh nền: bản lớn của ảnh bìa > bản nhỏ (tạm, trong lúc chờ bản lớn) > dải màu tự sinh.
 func _update_hero(animate: bool) -> void:
 	var item: Dictionary = _current_item()
+	if _is_settings_tab():
+		item = {"id": "_settings", "colors": NEUTRAL_COLORS}  # nền dải màu trung tính
 	var id: String = item.get("id", "_empty")
 	var texture: Texture2D = null
 	var key: String = id + "/fallback"
@@ -590,15 +730,33 @@ func _update_clock() -> void:
 func _update_prompts() -> void:
 	var kind: String = _current_item().get("kind", "")
 	var prompts: Array = []
-	if _zone == Zone.ACTIONS:
+	if _moving:
+		prompts.append([["ui_left", "ui_right"], "Move"])
+		prompts.append(["ui_accept", "Done"])
+		prompts.append(["ui_cancel", "Cancel"])
+		_prompt_bar.set_prompts(prompts)
+		return
+	if _is_settings_tab():
 		prompts.append(["ui_accept", "Select"])
 		prompts.append(["ui_cancel", "Back"])
+	elif _zone == Zone.ACTIONS:
+		# Card đang khóa: gợi ý A ghi đúng tên nút đang chọn.
+		var actions: Array[Button] = _visible_actions()
+		var names: Array[String] = ["Play", "Options", "Favorite"]
+		var action_name: String = "Select"
+		if _action_index < actions.size():
+			action_name = names[[_play_button, _options_button, _favorite_button].find(
+				actions[_action_index]
+			)]
+		prompts.append(["ui_accept", action_name])
+		prompts.append([["ui_left", "ui_right"], "Choose"])
+		prompts.append(["ui_cancel", "Back"])
 	elif kind == "game":
-		prompts.append(["ui_accept", "Play"])
+		prompts.append(["ui_accept", "Select"])
 		prompts.append(["options", "Options"])
 		prompts.append(["favorite", "Favorite"])
 	elif kind == "add":
-		prompts.append(["ui_accept", "Open"])
+		prompts.append(["ui_accept", "Add a Game"])
 	prompts.append([["tab_prev", "tab_next"], "Tabs"])
 	if DiscWatcher.has_disc():
 		prompts.append(["eject", "Eject"])
@@ -688,11 +846,13 @@ func _on_launch_failed(_game_id: String, message: String) -> void:
 
 
 func _on_game_added(entry: Dictionary) -> void:
-	# Game mới luôn nằm trong tab Library: chuyển về tab đó và chọn game vừa thêm.
-	_tab_index = 0
+	# Chuyển về tab Library (nếu đang ở Settings) và chọn game vừa thêm.
 	_zone = Zone.ROW
-	_update_tab_visuals()
-	_rebuild(entry["id"], 0)
+	if _is_settings_tab():
+		_tab_index = 0
+		_update_tab_visuals()
+		_apply_tab_view()
+	_rebuild(entry["id"], 1)
 	_toast.show_message("Added %s to your library" % entry["title"])
 
 
@@ -717,41 +877,48 @@ func _on_files_dropped(files: PackedStringArray) -> void:
 
 
 func _on_tile_hovered(tile: GameTile) -> void:
-	# Chỉ nhận hover khi chuột thật sự di chuyển (xem InputMode.mouse_recently_moved).
+	# Chỉ nhận hover khi chuột thật sự di chuyển (xem InputMode.mouse_recently_moved),
+	# và không nhận khi đang kéo thả (nếu không, hàng tile sẽ trượt đi dưới con trỏ).
+	# Card đang bị khóa (vùng ACTIONS) thì cũng không đổi lựa chọn theo chuột.
+	if _moving or _zone == Zone.ACTIONS or get_viewport().gui_is_dragging():
+		return
 	if _can_handle_input() and InputMode.mouse_recently_moved():
 		_select_index(tile.index)
 
 
 func _on_tile_clicked(tile: GameTile) -> void:
-	if not _can_handle_input():
+	if not _can_handle_input() or _moving:
 		return
-	# Click tile đang chọn = chơi; click tile khác = chọn tile đó.
-	if tile.index == _index and _zone == Zone.ROW:
-		_activate_current()
+	# Click card đang chọn = khóa card (hoặc mở hộp thoại nếu là ô Add a Game).
+	# Click card khác = thoát khóa và chọn card đó (_select_index đưa về vùng ROW).
+	if tile.index == _index:
+		if _zone == Zone.ROW:
+			_select_current()
 	else:
 		_select_index(tile.index)
 
 
 func _on_tile_options_requested(tile: GameTile) -> void:
-	if _can_handle_input():
+	if _can_handle_input() and not _moving:
 		_select_index(tile.index)
 		_open_options()
 
 
 func _on_tile_wheel_scrolled(_tile: GameTile, direction: int) -> void:
-	if _can_handle_input():
+	if _can_handle_input() and not _moving and _zone == Zone.ROW:
 		_select_index(_index + direction)
 
 
 func _on_action_hovered(button: Button) -> void:
-	if not _can_handle_input() or not InputMode.mouse_recently_moved():
+	if not _can_handle_input() or _moving or not InputMode.mouse_recently_moved():
 		return
+	# Chỉ đổi nút được chọn khi card đã khóa; rê chuột qua nút lúc chưa khóa thì không khóa card.
+	# (Click thẳng vào nút vẫn bấm được ở cả hai vùng.)
 	var actions: Array[Button] = _visible_actions()
 	var new_index: int = actions.find(button)
-	if new_index == -1:
+	if new_index == -1 or _zone != Zone.ACTIONS:
 		return
-	if _zone != Zone.ACTIONS or new_index != _action_index:
-		_zone = Zone.ACTIONS
+	if new_index != _action_index:
 		_action_index = new_index
 		_update_prompts()
 		_update_action_highlight()
