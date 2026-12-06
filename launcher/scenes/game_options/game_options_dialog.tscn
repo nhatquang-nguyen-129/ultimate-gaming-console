@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scenes/game_options/game_options_dialog.gd" id="1_dialog"]
 [ext_resource type="FontFile" path="res://assets/fonts/BeVietnamPro-Bold.ttf" id="2_bold"]
+[ext_resource type="Script" path="res://scenes/components/prompt_bar.gd" id="3_prompts"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
 bg_color = Color(0.07, 0.08, 0.11, 0.97)
@@ -160,3 +161,12 @@ theme_override_colors/font_color = Color(1, 0.45, 0.45, 1)
 theme_override_font_sizes/font_size = 18
 text = "Error"
 autowrap_mode = 3
+
+[node name="PromptBar" type="HBoxContainer" parent="Center/Panel/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 36
+script = ExtResource("3_prompts")
+fixed_prompts = PackedStringArray("ui_accept:Select", "ui_cancel:Back")
+font_size = 18
+glyph_height = 28.0

@@ -63,7 +63,7 @@ Nền tảng: **chỉ Windows 10/11**.
    │  ├─ add_game/              # Card "+": chọn exe, chờ đĩa, chờ cài, gợi ý shortcut
    │  ├─ game_options/          # Menu tùy chọn của tile: Play / Rename / Remove from Library
    │  ├─ settings/              # Menu cài đặt
-   │  └─ components/            # GameTile, Card, ButtonPrompt, Toast...
+   │  └─ components/            # GameTile, ButtonGlyph, PromptBar, Toast...
    ├─ scripts/
    │  ├─ autoload/              # Singleton toàn cục (xem mục 5)
    │  └─ json_file.gd           # Đọc/ghi JSON an toàn (ghi file tạm rồi đổi tên)
@@ -164,12 +164,10 @@ Godot không có API sẵn. Gọi PowerShell qua `OS.execute`:
 ├─ library.json
 └─ games/
    └─ <game-id>/
-      └─ art/              # CHỈ chứa ảnh/metadata, KHÔNG chứa dữ liệu game
-         ├─ cover.png      # tile, 600×600 (vuông)
-         ├─ hero.jpg       # nền toàn màn hình, 1920×1080
-         ├─ logo.png       # tùy chọn, nền trong suốt, đặt đè lên hero
-         └─ card.jpg       # tùy chọn, thẻ ngang 1280×720
+      └─ art/              # CHỈ chứa ảnh, KHÔNG chứa dữ liệu game
+         └─ cover.jpg      # (hoặc .png/.jpeg/.webp) MỘT ảnh 1920×1080 (16:9) dùng cho cả tile lẫn ảnh nền
 ```
+`Artwork` tạo 2 bản từ ảnh này: `thumb` 480×270 cho tile (nạp cho mọi game) và `full` tối đa 1920×1080 cho ảnh nền (chỉ giữ 8 game gần nhất trong bộ nhớ).
 
 ### 6.2 `library.json`
 ```json
@@ -188,7 +186,9 @@ Godot không có API sẵn. Gọi PowerShell qua `OS.execute`:
       },
       "added_at": "2026-12-06T20:00:00",
       "last_played": null,
-      "play_count": 0
+      "play_count": 0,
+      "play_time": 0,
+      "favorite": false
     }
   ]
 }
@@ -198,6 +198,7 @@ Godot không có API sẵn. Gọi PowerShell qua `OS.execute`:
 - `working_dir` để trống = thư mục chứa `target`.
 - `wait_process`: tên exe thật cần theo dõi, để trống nếu không cần.
 - `id`: tạo từ tên game (slug), thêm hậu tố `-2`, `-3` nếu trùng.
+- `play_time`: tổng số giây đã chơi (chỉ đo được với `kind: "exe"`). `favorite`: hiện trong tab Favorites. Entry cũ thiếu 2 trường này được coi là `0` / `false`.
 - **"Remove from Library" chỉ gỡ game khỏi launcher:** xóa entry + thư mục `games/<id>/` của launcher (chỉ chứa ảnh), **tuyệt đối không đụng tới file game trên ổ**. Launcher không có chức năng xóa / gỡ cài đặt game.
 
 ### 6.3 `settings.json`
@@ -226,26 +227,27 @@ Godot không có API sẵn. Gọi PowerShell qua `OS.execute`:
 ### 7.2 Home
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ Tên máy / người chơi   [Thư viện][Tìm][Cài đặt]   💿  13:45  │  ← TopBar
+│ RetroDisc  [LB] Library  Recent  Favorites [RB]   💿  13:45  │  ← TopBar (3 tab)
 │                                                              │
-│      ẢNH NỀN LỚN (hero) của game đang chọn + logo (nếu có)   │  ← HeroBackground
-│      lớp tối dần ở nửa dưới                                  │
+│  ẢNH BÌA 1920×1080 CỦA GAME ĐANG CHỌN PHỦ TOÀN MÀN HÌNH       │  ← Hero (tối dần bên trái + dưới)
 │                                                              │
-│ ┌────┐ ╔════════╗ ┌────┐┌────┐┌────┐┌────┐┌────┐┌────┐       │
-│ │Thư │ ║ ĐANG   ║ │    ││    ││    ││    ││    ││    │       │  ← GameRow
-│ │viện│ ║ CHỌN   ║ └────┘└────┘└────┘└────┘└────┘└────┘       │
-│ └────┘ ╚════════╝                                            │
-│ ┌──────────┐┌──────────┐┌──────────┐┌──────────┐             │  ← CardRow
-│ │Chơi gần  ││   ...    ││   ...    ││  [ + ]   │             │
-│ │đây       ││          ││          ││Thêm game │             │
-│ └──────────┘└──────────┘└──────────┘└──────────┘             │
+│  GAME.EXE  ·  ADDED 2026-12-06                               │  ← MetaLabel
+│  Tên Game Rất To                                             │  ← TitleLabel
+│  (EXE) (3 PLAYS) (FAVORITE)                                  │  ← Chips
+│  Played today  ·  1 h 30 min in total                        │  ← PlayedLabel
+│  ( Play )  ( Options )  ( ♥ )                                │  ← Actions
+│                                                              │
+│ ╔══════════╗ ┌──────┐┌──────┐┌──────┐┌──────┐┌──────┐        │  ← GameRow (tile 16:9)
+│ ║ ĐANG CHỌN║ │      ││      ││      ││      ││ [+]  │        │
+│ ╚══════════╝ └──────┘└──────┘└──────┘└──────┘└──────┘        │
+│ A Play   X Options   Y Favorite   LB RB Tabs           3 / 12│  ← PromptLabel, CounterLabel
 └──────────────────────────────────────────────────────────────┘
 ```
-- **HeroBackground**: 2 `TextureRect` chồng nhau, crossfade bằng Tween khi đổi game. Thiếu `hero.jpg` thì dùng `cover.png` làm mờ.
-- **GameRow**: game sắp theo `last_played` mới nhất. Tile đang chọn phóng to ~1,6×, viền sáng, tên game đè lên ảnh. Cuộn mượt bằng Tween (easing out cubic).
-- **CardRow**: các thẻ lớn 16:9, có card **[ + ] Thêm game**.
-- Lên/xuống chuyển giữa 2 hàng.
-- **TopBar**: đồng hồ, biểu tượng đĩa khi có đĩa trong ổ.
+- **Hero**: ảnh bìa của game đang chọn (2 `TextureRect` chồng nhau, crossfade). Trong lúc chờ bản `full` thì hiện tạm bản `thumb`. Không có ảnh thì dùng dải màu.
+- **Tab**: `Library` = mọi game xếp theo tên A→Z, cuối hàng có tile **[ + ] Add Game**. `Recent` = game đã chơi, mới nhất lên đầu. `Favorites` = game được đánh dấu ♥. Mỗi tab nhớ game đang chọn.
+- **GameRow**: tile 16:9 ở cuối màn hình. Tile đang chọn to hơn, viền trắng, luôn nằm ở lề trái; tile phía trước trượt ra ngoài mép trái. Cuộn mượt bằng Tween (easing out cubic).
+- **Hai vùng điều khiển**: hàng tile (trái/phải chọn game, A = Play) và hàng nút Play / Options / ♥ (bấm lên để vào, xuống hoặc B để ra). Các nút này `focus_mode = None`; Home tự vẽ vòng sáng `ActionHighlight`.
+- **TopBar**: tên launcher, tab, đồng hồ, biểu tượng đĩa khi có đĩa trong ổ.
 
 ### 7.3 Điều khiển: chuột + bàn phím + gamepad
 Mọi màn hình **trong launcher** đều dùng được cả hai loại. Code chỉ dùng **action** trong Input Map, không xử lý phím/nút thô. Các action bổ sung được **đăng ký bằng code** trong `InputMode._register_actions()` (dễ đọc hơn định dạng của `project.godot`); muốn đổi phím thì sửa ở đó.
@@ -255,12 +257,15 @@ Mọi màn hình **trong launcher** đều dùng được cả hai loại. Code 
 | `ui_left/right/up/down` | Mũi tên, WASD | Lăn chuột = trái/phải | D-pad, cần trái |
 | `ui_accept` | Enter, Space | Click trái | A |
 | `ui_cancel` (quay lại) | Esc, Backspace | Nút Back của chuột | B |
-| `options` (menu của tile) | M | Click phải | Y hoặc Start |
-| `eject` | E | — | Select/View |
+| `options` (menu của game) | M | Click phải | X (Square) |
+| `favorite` (đánh dấu ♥) | F | — | Y (Triangle) |
+| `tab_prev` / `tab_next` | Q / E | Click vào tab | LB / RB |
+| `eject` | T | — | Select/View |
 | `home_combo` | — | — | Giữ Select + Start |
 
-- **Chuột trỏ là chọn**: rê chuột lên tile thì chọn tile đó, click để mở. Chỉ xử lý hover khi chuột **thật sự di chuyển**, để không giành lựa chọn khi đang dùng gamepad.
-- **`InputMode`**: dùng gamepad thì ẩn con trỏ, gợi ý nút dạng **Ⓐ Select Ⓑ Back** (kiểu Xbox hay PlayStation tùy `Input.get_joy_name()`); dùng chuột/phím thì hiện con trỏ, gợi ý **Enter Select / Esc Back**.
+- **Chuột trỏ là chọn**: rê chuột lên tile thì chọn tile đó; click tile đang chọn để chơi. Chỉ xử lý hover khi chuột **thật sự di chuyển**, để không giành lựa chọn khi đang dùng gamepad.
+- **`InputMode`**: tự nhận thiết bị vừa dùng, **không cần nút chuyển chế độ**. Dùng gamepad thì ẩn con trỏ, gợi ý nút đổi ngay sang biểu tượng tay cầm (Xbox: nút tròn A/B/X/Y, LB/RB; PlayStation: ✕ ○ □ △, L1/R1, chọn theo `Input.get_joy_name()`). Dùng chuột/phím thì hiện con trỏ, gợi ý dạng keycap **Enter / Esc / M…**. Bảng biểu tượng nằm trong `InputMode` (`KEYBOARD_GLYPHS`, `XBOX_GLYPHS`, `PLAYSTATION_GLYPHS`).
+- **Gợi ý nút trên màn hình** dùng 2 component: `ButtonGlyph` (tự vẽ biểu tượng của một action, ký hiệu PS vẽ bằng nét vì font không có) và `PromptBar` (hàng "[glyph] Chữ"; gợi ý cố định đặt bằng `fixed_prompts` trong `.tscn`, gợi ý đổi theo ngữ cảnh gọi `set_prompts()`). Khi cần nhắc nút trong một câu chữ thì dùng `InputMode.prompt_for(action)`.
 - Menu và popup dùng **hệ thống focus có sẵn** của Godot (`grab_focus()`, focus neighbor). Riêng hàng tile ở Home tự viết logic cuộn.
 - `input_devices/joypads/ignore_joypad_on_unfocused_application = false`, để `home_combo` hoạt động khi đang chơi game `uri`. Khi `GameRunner.is_game_running == true`, launcher **bỏ qua mọi input trừ `home_combo`**.
 - Những chỗ chỉ dùng được chuột/phím (chấp nhận được): kéo thả file, hộp thoại chọn file của Windows, gõ tên game, bộ cài game, UAC.
@@ -283,14 +288,14 @@ Mọi màn hình **trong launcher** đều dùng được cả hai loại. Code 
 Tên mặc định = tên shortcut hoặc tên thư mục chứa exe. Sửa tên bằng bàn phím trong menu của tile.
 
 ### 8.2 Ảnh của game
-Thứ tự ưu tiên khi hiển thị:
+Mỗi game chỉ có **một ảnh bìa 1920×1080** (`art/cover.jpg`), dùng cho cả tile và ảnh nền. Thứ tự ưu tiên khi hiển thị:
 1. Ảnh người dùng tự đặt trong `games/<id>/art/`.
-2. Ảnh tải từ **SteamGridDB** (grid → `cover`, hero → `hero`, logo → `logo`).
-3. Ảnh mặc định sinh ra: nền màu + tên game.
+2. Ảnh tải từ **SteamGridDB** (loại "hero" 1920×620 hoặc ảnh 16:9 phù hợp → `cover`).
+3. Ảnh mặc định sinh ra: dải màu + tên game.
 
 Cách người dùng thêm ảnh:
-- Chép file vào `art/` với đúng tên ở mục 6.1, rồi chọn "Refresh".
-- Kéo thả ảnh vào cửa sổ khi đang chọn một game → chọn ô (bìa / nền / logo / thẻ).
+- Chép file vào `art/cover.jpg`, rồi chọn "Refresh" (hiện tại: khởi động lại launcher).
+- Kéo thả ảnh vào cửa sổ khi đang chọn một game → đặt làm ảnh bìa.
 - Menu của tile → "Change Artwork" → lưới ảnh SteamGridDB, chọn bằng gamepad.
 
 Ảnh ngoài project nạp lúc chạy bằng `Image.load_from_file()` + `ImageTexture.create_from_image()`. Khi import, thu nhỏ ảnh quá lớn (nền tối đa 1920×1080, bìa tối đa 600×600) để cuộn không giật.

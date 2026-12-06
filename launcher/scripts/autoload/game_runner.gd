@@ -182,6 +182,8 @@ func _finish_game() -> void:
 	var finished_id: String = current_game_id
 	current_game_id = ""
 	_exit_game_mode()
+	var played_seconds: int = (Time.get_ticks_msec() - _started_msec) / 1000
+	Library.add_play_time(finished_id, played_seconds)
 	game_exited.emit(finished_id)
 
 

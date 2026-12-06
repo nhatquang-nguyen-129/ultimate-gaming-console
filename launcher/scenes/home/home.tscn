@@ -6,16 +6,122 @@
 [ext_resource type="PackedScene" path="res://scenes/components/toast.tscn" id="4_toast"]
 [ext_resource type="PackedScene" path="res://scenes/add_game/add_game_dialog.tscn" id="5_add_game"]
 [ext_resource type="PackedScene" path="res://scenes/game_options/game_options_dialog.tscn" id="6_options"]
+[ext_resource type="Script" path="res://scenes/components/button_glyph.gd" id="7_glyph"]
+[ext_resource type="Script" path="res://scenes/components/prompt_bar.gd" id="8_prompts"]
 
-[sub_resource type="Gradient" id="Gradient_shade"]
-offsets = PackedFloat32Array(0, 0.2, 0.5, 1)
-colors = PackedColorArray(0, 0, 0, 0.55, 0, 0, 0, 0.05, 0, 0, 0, 0.35, 0, 0, 0, 0.92)
+[sub_resource type="Gradient" id="Gradient_left"]
+offsets = PackedFloat32Array(0, 0.35, 0.7)
+colors = PackedColorArray(0, 0, 0, 0.85, 0, 0, 0, 0.55, 0, 0, 0, 0)
 
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_shade"]
-gradient = SubResource("Gradient_shade")
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_left"]
+gradient = SubResource("Gradient_left")
+width = 256
+height = 4
+
+[sub_resource type="Gradient" id="Gradient_vertical"]
+offsets = PackedFloat32Array(0, 0.16, 0.5, 1)
+colors = PackedColorArray(0, 0, 0, 0.6, 0, 0, 0, 0, 0, 0, 0, 0.1, 0, 0, 0, 0.9)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_vertical"]
+gradient = SubResource("Gradient_vertical")
 width = 4
 height = 256
 fill_to = Vector2(0, 1)
+
+[sub_resource type="FontVariation" id="FontVariation_meta"]
+base_font = ExtResource("3_semibold")
+spacing_glyph = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_chip"]
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 0.35)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+content_margin_left = 14.0
+content_margin_top = 4.0
+content_margin_right = 14.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_play"]
+bg_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 32
+corner_radius_top_right = 32
+corner_radius_bottom_right = 32
+corner_radius_bottom_left = 32
+content_margin_left = 40.0
+content_margin_top = 12.0
+content_margin_right = 40.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_play_hover"]
+bg_color = Color(0.88, 0.9, 0.93, 1)
+corner_radius_top_left = 32
+corner_radius_top_right = 32
+corner_radius_bottom_right = 32
+corner_radius_bottom_left = 32
+content_margin_left = 40.0
+content_margin_top = 12.0
+content_margin_right = 40.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_outline"]
+bg_color = Color(1, 1, 1, 0.06)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 0.35)
+corner_radius_top_left = 32
+corner_radius_top_right = 32
+corner_radius_bottom_right = 32
+corner_radius_bottom_left = 32
+content_margin_left = 32.0
+content_margin_top = 12.0
+content_margin_right = 32.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_outline_hover"]
+bg_color = Color(1, 1, 1, 0.16)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 0.5)
+corner_radius_top_left = 32
+corner_radius_top_right = 32
+corner_radius_bottom_right = 32
+corner_radius_bottom_left = 32
+content_margin_left = 32.0
+content_margin_top = 12.0
+content_margin_right = 32.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_none"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_highlight"]
+draw_center = false
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 1, 1, 0.95)
+corner_radius_top_left = 40
+corner_radius_top_right = 40
+corner_radius_bottom_right = 40
+corner_radius_bottom_left = 40
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tab"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 10.0
+bg_color = Color(0, 0, 0, 0)
 
 [node name="Home" type="Control"]
 layout_mode = 3
@@ -59,7 +165,7 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 6
 
-[node name="Shade" type="TextureRect" parent="."]
+[node name="ShadeLeft" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -67,27 +173,138 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = SubResource("GradientTexture2D_shade")
+texture = SubResource("GradientTexture2D_left")
+expand_mode = 1
+
+[node name="ShadeVertical" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_vertical")
 expand_mode = 1
 
 [node name="TopBar" type="HBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_left = 80.0
-offset_top = 40.0
-offset_right = -80.0
-offset_bottom = 100.0
+offset_left = 96.0
+offset_top = 48.0
+offset_right = -96.0
+offset_bottom = 112.0
 grow_horizontal = 2
-mouse_filter = 2
-theme_override_constants/separation = 28
+theme_override_constants/separation = 26
 
 [node name="BrandLabel" type="Label" parent="TopBar"]
 layout_mode = 2
-theme_override_fonts/font = ExtResource("3_semibold")
-theme_override_font_sizes/font_size = 30
+theme_override_fonts/font = ExtResource("2_bold")
+theme_override_font_sizes/font_size = 34
 text = "RetroDisc"
 vertical_alignment = 1
+
+[node name="TabPrevHint" type="Control" parent="TopBar"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("7_glyph")
+action = "tab_prev"
+glyph_height = 30.0
+
+[node name="Tabs" type="HBoxContainer" parent="TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 34
+
+[node name="LibraryTab" type="Button" parent="TopBar/Tabs"]
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(1, 1, 1, 0.55)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 0.85)
+theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("3_semibold")
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_none")
+text = "Library"
+
+[node name="Underline" type="ColorRect" parent="TopBar/Tabs/LibraryTab"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = -4.0
+offset_right = -6.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="RecentTab" type="Button" parent="TopBar/Tabs"]
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(1, 1, 1, 0.55)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 0.85)
+theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("3_semibold")
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_none")
+text = "Recent"
+
+[node name="Underline" type="ColorRect" parent="TopBar/Tabs/RecentTab"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = -4.0
+offset_right = -6.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="FavoritesTab" type="Button" parent="TopBar/Tabs"]
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(1, 1, 1, 0.55)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 0.85)
+theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("3_semibold")
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_none")
+text = "Favorites"
+
+[node name="Underline" type="ColorRect" parent="TopBar/Tabs/FavoritesTab"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = -4.0
+offset_right = -6.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="TabNextHint" type="Control" parent="TopBar"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("7_glyph")
+action = "tab_next"
+glyph_height = 30.0
 
 [node name="Spacer" type="Control" parent="TopBar"]
 layout_mode = 2
@@ -104,79 +321,165 @@ vertical_alignment = 1
 [node name="ClockLabel" type="Label" parent="TopBar"]
 layout_mode = 2
 theme_override_fonts/font = ExtResource("3_semibold")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 32
 text = "00:00"
 vertical_alignment = 1
 
 [node name="InfoBox" type="VBoxContainer" parent="."]
 layout_mode = 0
-offset_left = 80.0
-offset_top = 420.0
+offset_left = 96.0
+offset_top = 280.0
 offset_right = 1400.0
-offset_bottom = 548.0
+offset_bottom = 700.0
 mouse_filter = 2
-theme_override_constants/separation = 2
+theme_override_constants/separation = 14
 alignment = 2
+
+[node name="MetaLabel" type="Label" parent="InfoBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.93, 0.85)
+theme_override_fonts/font = SubResource("FontVariation_meta")
+theme_override_font_sizes/font_size = 19
+text = "META"
+text_overrun_behavior = 3
 
 [node name="TitleLabel" type="Label" parent="InfoBox"]
 layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.45)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 4
 theme_override_fonts/font = ExtResource("2_bold")
-theme_override_font_sizes/font_size = 60
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.5)
-theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 92
 text = "Title"
 text_overrun_behavior = 3
 
-[node name="SubtitleLabel" type="Label" parent="InfoBox"]
+[node name="Chips" type="HBoxContainer" parent="InfoBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.8, 0.83, 0.88, 1)
+theme_override_constants/separation = 10
+
+[node name="Chip1" type="Label" parent="InfoBox/Chips"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_chip")
+text = "EXE"
+
+[node name="Chip2" type="Label" parent="InfoBox/Chips"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_chip")
+text = "0 PLAYS"
+
+[node name="Chip3" type="Label" parent="InfoBox/Chips"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_chip")
+text = "FAVORITE"
+
+[node name="PlayedLabel" type="Label" parent="InfoBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.85, 0.9, 0.9)
 theme_override_font_sizes/font_size = 24
-text = "Subtitle"
+text = "Never played"
+text_overrun_behavior = 3
+
+[node name="Gap" type="Control" parent="InfoBox"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Actions" type="HBoxContainer" parent="InfoBox"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="PlayButton" type="Button" parent="InfoBox/Actions"]
+custom_minimum_size = Vector2(220, 64)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.07, 0.08, 0.1, 1)
+theme_override_colors/font_hover_color = Color(0.07, 0.08, 0.1, 1)
+theme_override_colors/font_pressed_color = Color(0.07, 0.08, 0.1, 1)
+theme_override_fonts/font = ExtResource("3_semibold")
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("StyleBoxFlat_play")
+theme_override_styles/hover = SubResource("StyleBoxFlat_play_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_play_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_none")
+text = "Play"
+
+[node name="OptionsButton" type="Button" parent="InfoBox/Actions"]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+focus_mode = 0
+theme_override_fonts/font = ExtResource("3_semibold")
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("StyleBoxFlat_outline")
+theme_override_styles/hover = SubResource("StyleBoxFlat_outline_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_outline_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_none")
+text = "Options"
+
+[node name="FavoriteButton" type="Button" parent="InfoBox/Actions"]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxFlat_outline")
+theme_override_styles/hover = SubResource("StyleBoxFlat_outline_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_outline_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_none")
+text = "♡"
+
+[node name="ActionHighlight" type="Panel" parent="."]
+visible = false
+layout_mode = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_highlight")
 
 [node name="GameRow" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_top = 560.0
-offset_bottom = 840.0
+offset_top = 748.0
+offset_bottom = 980.0
 grow_horizontal = 2
 mouse_filter = 2
 
 [node name="Track" type="Control" parent="GameRow"]
 layout_mode = 0
-offset_left = 80.0
+offset_left = 96.0
 mouse_filter = 2
 
-[node name="CardRow" type="Control" parent="."]
+[node name="PromptBar" type="HBoxContainer" parent="."]
 layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_top = 876.0
-offset_bottom = 1036.0
-grow_horizontal = 2
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 96.0
+offset_top = -66.0
+offset_right = 1500.0
+offset_bottom = -24.0
+grow_vertical = 0
 mouse_filter = 2
+theme_override_constants/separation = 40
+script = ExtResource("8_prompts")
+font_size = 21
 
-[node name="Track" type="Control" parent="CardRow"]
-layout_mode = 0
-offset_left = 80.0
-mouse_filter = 2
-
-[node name="PromptLabel" type="Label" parent="."]
+[node name="CounterLabel" type="Label" parent="."]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -900.0
-offset_top = -40.0
-offset_right = -80.0
-offset_bottom = -10.0
+offset_left = -300.0
+offset_top = -64.0
+offset_right = -96.0
+offset_bottom = -26.0
 grow_horizontal = 0
 grow_vertical = 0
-theme_override_colors/font_color = Color(0.75, 0.78, 0.84, 1)
-theme_override_font_sizes/font_size = 20
-text = "Prompts"
+theme_override_colors/font_color = Color(0.85, 0.87, 0.92, 0.7)
+theme_override_font_sizes/font_size = 21
+text = "1 / 1"
 horizontal_alignment = 2
 vertical_alignment = 1
 
@@ -193,10 +496,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -560.0
-offset_top = 120.0
-offset_right = -80.0
-offset_bottom = 176.0
+offset_left = -576.0
+offset_top = 130.0
+offset_right = -96.0
+offset_bottom = 186.0
 grow_horizontal = 0
 
 [node name="ClockTimer" type="Timer" parent="."]

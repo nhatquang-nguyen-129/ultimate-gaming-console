@@ -1,34 +1,32 @@
 # Artwork — autoload nạp ảnh của game từ <thư viện>/games/<id>/art/ (CLAUDE.md mục 8.2).
 #
-# Các "ô ảnh" (slot): cover (tile), hero (nền lớn), logo, card (thẻ ngang).
-# Tên file: <slot>.png / .jpg / .jpeg / .webp — ví dụ art/cover.png, art/hero.jpg.
+# Mỗi game chỉ cần MỘT ảnh: art/cover.jpg (hoặc .png / .jpeg / .webp), khuyến nghị 1920×1080.
+# Ảnh này dùng cho cả tile trên hàng game lẫn ảnh nền toàn màn hình.
+# Từ một ảnh, launcher tạo 2 kích thước:
+#   "thumb" : bản nhỏ 480×270 cho tile (nạp cho mọi game, tốn ít bộ nhớ)
+#   "full"  : bản lớn tối đa 1920×1080 cho ảnh nền (chỉ giữ vài game gần nhất trong bộ nhớ)
 #
 # Ảnh được đọc và thu nhỏ trong LUỒNG PHỤ (WorkerThreadPool) để giao diện không bị giật.
 # Xong thì phát signal art_loaded. Không có ảnh thì dùng ảnh dải màu sinh tự động.
 #
 # Cách dùng:
-#   if Artwork.has_cached(id, "cover"): tex = Artwork.get_cached(id, "cover")   # null = không có ảnh
-#   else: Artwork.request(id, "cover")   # rồi chờ signal art_loaded
+#   if Artwork.has_cached(id, "thumb"): tex = Artwork.get_cached(id, "thumb")   # null = không có ảnh
+#   else: Artwork.request(id, "thumb")   # rồi chờ signal art_loaded
 #
 # Ghi chú cho người quen Python: WorkerThreadPool giống concurrent.futures.ThreadPoolExecutor.
 # Từ luồng phụ KHÔNG được đụng vào node/giao diện, nên kết quả được gửi về luồng chính
 # bằng call_deferred() (giống loop.call_soon_threadsafe trong asyncio).
 extends Node
 
-signal art_loaded(game_id: String, slot: String, texture: Texture2D)
+signal art_loaded(game_id: String, size: String, texture: Texture2D)
 
-const EXTENSIONS: Array[String] = ["png", "jpg", "jpeg", "webp"]
-
-# Kích thước tối đa sau khi thu nhỏ, theo từng slot.
-const MAX_SIZE: Dictionary = {
-	"cover": Vector2i(600, 600),
-	"hero": Vector2i(1920, 1080),
-	"logo": Vector2i(800, 400),
-	"card": Vector2i(1280, 720),
+const EXTENSIONS: Array[String] = ["jpg", "png", "jpeg", "webp"]
+const SIZES: Dictionary = {
+	"thumb": Vector2i(480, 270),
+	"full": Vector2i(1920, 1080),
 }
-
-# Thiếu hero thì lấy ảnh bìa thu thật nhỏ cỡ này rồi phóng to lên: tạo hiệu ứng mờ (blur) rẻ tiền.
-const BLUR_SIZE: Vector2i = Vector2i(64, 36)
+# Số ảnh "full" tối đa giữ trong bộ nhớ (mỗi ảnh 1920×1080 tốn khoảng 8 MB).
+const MAX_FULL_CACHED: int = 8
 
 # Các cặp màu (sáng, tối) cho ảnh tự sinh khi game chưa có ảnh.
 const PALETTE: Array = [
@@ -38,44 +36,42 @@ const PALETTE: Array = [
 	["#80cbc4", "#0f2b2a"],
 ]
 
-var _cache: Dictionary = {}  # "id/slot" -> Texture2D, hoặc null nếu không có file ảnh
-var _tasks: Dictionary = {}  # "id/slot" -> id của task trong WorkerThreadPool
+var _cache: Dictionary = {}  # "id/size" -> Texture2D, hoặc null nếu game không có ảnh
+var _tasks: Dictionary = {}  # "id/size" -> id của task trong WorkerThreadPool
+var _full_order: Array[String] = []  # thứ tự nạp ảnh "full", để bỏ ảnh cũ nhất khi quá nhiều
 
 
-func has_cached(game_id: String, slot: String) -> bool:
-	return _cache.has(_key(game_id, slot))
+func has_cached(game_id: String, size: String) -> bool:
+	return _cache.has(_key(game_id, size))
 
 
-func get_cached(game_id: String, slot: String) -> Texture2D:
-	return _cache.get(_key(game_id, slot))
+func get_cached(game_id: String, size: String) -> Texture2D:
+	return _cache.get(_key(game_id, size))
 
 
 # Yêu cầu nạp ảnh ở nền. Có ảnh thì sau đó phát art_loaded; không có thì ghi null vào cache.
-func request(game_id: String, slot: String) -> void:
-	var key: String = _key(game_id, slot)
+func request(game_id: String, size: String) -> void:
+	var key: String = _key(game_id, size)
 	if _cache.has(key) or _tasks.has(key):
 		return
-	var path: String = find_art_file(game_id, slot)
-	var blur: bool = false
-	if path == "" and slot == "hero":
-		path = find_art_file(game_id, "cover")
-		blur = true
+	var path: String = find_cover_file(game_id)
 	if path == "":
 		_cache[key] = null
 		return
-	_tasks[key] = WorkerThreadPool.add_task(_load_in_thread.bind(key, game_id, slot, path, blur))
+	_tasks[key] = WorkerThreadPool.add_task(_load_in_thread.bind(key, game_id, size, path))
 
 
-# Xóa cache của một game (dùng khi người dùng đổi ảnh, Giai đoạn 4).
+# Xóa cache của một game (khi gỡ game hoặc người dùng đổi ảnh).
 func clear_cache(game_id: String) -> void:
-	for slot: String in MAX_SIZE:
-		_cache.erase(_key(game_id, slot))
+	for size: String in SIZES:
+		_cache.erase(_key(game_id, size))
+		_full_order.erase(_key(game_id, size))
 
 
-func find_art_file(game_id: String, slot: String) -> String:
+func find_cover_file(game_id: String) -> String:
 	var folder: String = Library.art_dir(game_id)
 	for ext: String in EXTENSIONS:
-		var path: String = folder.path_join("%s.%s" % [slot, ext])
+		var path: String = folder.path_join("cover.%s" % ext)
 		if FileAccess.file_exists(path):
 			return path
 	return ""
@@ -87,7 +83,7 @@ func colors_for(game_id: String) -> Array:
 	return [Color(pair[0]), Color(pair[1])]
 
 
-# Ảnh dải màu tự sinh: radial = tỏa tròn (nền lớn), không radial = chéo (tile/thẻ).
+# Ảnh dải màu tự sinh: radial = tỏa tròn (nền lớn), không radial = chéo (tile).
 func make_gradient(colors: Array, radial: bool) -> Texture2D:
 	var gradient := Gradient.new()
 	gradient.set_color(0, colors[0])
@@ -95,11 +91,11 @@ func make_gradient(colors: Array, radial: bool) -> Texture2D:
 	var texture := GradientTexture2D.new()
 	texture.gradient = gradient
 	texture.width = 256
-	texture.height = 256
+	texture.height = 144
 	if radial:
 		texture.fill = GradientTexture2D.FILL_RADIAL
-		texture.fill_from = Vector2(0.7, 0.3)
-		texture.fill_to = Vector2(1.4, 1.2)
+		texture.fill_from = Vector2(0.75, 0.35)
+		texture.fill_to = Vector2(1.4, 1.3)
 	else:
 		texture.fill_from = Vector2(0.0, 0.0)
 		texture.fill_to = Vector2(1.0, 1.0)
@@ -108,16 +104,13 @@ func make_gradient(colors: Array, radial: bool) -> Texture2D:
 
 # --- Chạy trong luồng phụ: chỉ xử lý Image, không đụng node ----------------------
 
-func _load_in_thread(key: String, game_id: String, slot: String, path: String, blur: bool) -> void:
+func _load_in_thread(key: String, game_id: String, size: String, path: String) -> void:
 	var image := Image.new()
 	if image.load(path) != OK:
-		call_deferred("_on_loaded", key, game_id, slot, null)
+		call_deferred("_on_loaded", key, game_id, size, null)
 		return
-	if blur:
-		image = _make_blurred(image)
-	else:
-		_fit_inside(image, MAX_SIZE[slot])
-	call_deferred("_on_loaded", key, game_id, slot, image)
+	_fit_inside(image, SIZES[size])
+	call_deferred("_on_loaded", key, game_id, size, image)
 
 
 func _fit_inside(image: Image, max_size: Vector2i) -> void:
@@ -129,37 +122,23 @@ func _fit_inside(image: Image, max_size: Vector2i) -> void:
 	image.resize(maxi(1, int(w * ratio)), maxi(1, int(h * ratio)), Image.INTERPOLATE_LANCZOS)
 
 
-# Cắt giữa ảnh theo tỉ lệ 16:9 rồi thu thật nhỏ. Khi hiển thị toàn màn hình, Godot phóng to
-# với bộ lọc mượt (linear) nên ảnh trông mờ — đủ làm nền khi chưa có hero.jpg.
-func _make_blurred(image: Image) -> Image:
-	var w: int = image.get_width()
-	var h: int = image.get_height()
-	var target_ratio: float = 16.0 / 9.0
-	var rect := Rect2i(0, 0, w, h)
-	if float(w) / h > target_ratio:
-		rect.size.x = int(h * target_ratio)
-		rect.position.x = (w - rect.size.x) / 2
-	else:
-		rect.size.y = int(w / target_ratio)
-		rect.position.y = (h - rect.size.y) / 2
-	var cropped: Image = image.get_region(rect)
-	cropped.resize(BLUR_SIZE.x, BLUR_SIZE.y, Image.INTERPOLATE_BILINEAR)
-	return cropped
-
-
 # --- Quay về luồng chính ---------------------------------------------------------
 
-func _on_loaded(key: String, game_id: String, slot: String, image: Image) -> void:
+func _on_loaded(key: String, game_id: String, size: String, image: Image) -> void:
 	if _tasks.has(key):
 		WorkerThreadPool.wait_for_task_completion(_tasks[key])  # task đã xong, chỉ để giải phóng
 		_tasks.erase(key)
 	if image == null:
-		push_warning("Artwork: không đọc được ảnh %s cho game %s" % [slot, game_id])
+		push_warning("Artwork: không đọc được ảnh bìa của game %s" % game_id)
 		_cache[key] = null
 		return
 	var texture: ImageTexture = ImageTexture.create_from_image(image)
 	_cache[key] = texture
-	art_loaded.emit(game_id, slot, texture)
+	if size == "full":
+		_full_order.append(key)
+		while _full_order.size() > MAX_FULL_CACHED:
+			_cache.erase(_full_order.pop_front())  # bỏ ảnh lớn cũ nhất khỏi bộ nhớ
+	art_loaded.emit(game_id, size, texture)
 
 
 func _exit_tree() -> void:
@@ -168,5 +147,5 @@ func _exit_tree() -> void:
 		WorkerThreadPool.wait_for_task_completion(task_id)
 
 
-func _key(game_id: String, slot: String) -> String:
-	return "%s/%s" % [game_id, slot]
+func _key(game_id: String, size: String) -> String:
+	return "%s/%s" % [game_id, size]

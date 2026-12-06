@@ -63,6 +63,50 @@ func get_sorted_games() -> Array[Dictionary]:
 	return result
 
 
+# Danh sách game cho từng tab ở Home:
+#   "library"   : mọi game, xếp theo tên A→Z
+#   "recent"    : game đã từng chơi, chơi gần nhất lên đầu
+#   "favorites" : game được đánh dấu yêu thích, xếp theo tên
+func get_games(view: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	match view:
+		"recent":
+			for game: Dictionary in get_sorted_games():
+				if game.get("last_played") != null:
+					result.append(game)
+		"favorites":
+			for game: Dictionary in games:
+				if game.get("favorite", false):
+					result.append(game)
+			result.sort_custom(_title_before)
+		_:
+			result = games.duplicate()
+			result.sort_custom(_title_before)
+	return result
+
+
+func set_favorite(game_id: String, favorite: bool) -> bool:
+	var game: Dictionary = find_game(game_id)
+	if game.is_empty():
+		return false
+	game["favorite"] = favorite
+	if not save_library():
+		game["favorite"] = not favorite
+		return false
+	library_changed.emit()
+	return true
+
+
+# Cộng thêm thời gian chơi (giây) sau mỗi lần chơi. GameRunner gọi khi game thoát.
+func add_play_time(game_id: String, seconds: int) -> void:
+	var game: Dictionary = find_game(game_id)
+	if game.is_empty() or seconds <= 0:
+		return
+	game["play_time"] = int(game.get("play_time", 0)) + seconds
+	save_library()
+	library_changed.emit()
+
+
 func find_game(game_id: String) -> Dictionary:
 	for game: Dictionary in games:
 		if game["id"] == game_id:
@@ -87,6 +131,8 @@ func add_game(title: String, target: String, args: Array = [], working_dir: Stri
 		"added_at": _now(),
 		"last_played": null,
 		"play_count": 0,
+		"play_time": 0,
+		"favorite": false,
 	}
 	games.append(entry)
 	if not save_library():
@@ -175,6 +221,10 @@ func _played_before(a: Dictionary, b: Dictionary) -> bool:
 	if a_played != b_played:
 		return a_played > b_played  # chuỗi ISO "2026-12-06T20:00:00" so sánh được như ngày giờ
 	return str(a.get("added_at", "")) > str(b.get("added_at", ""))
+
+
+func _title_before(a: Dictionary, b: Dictionary) -> bool:
+	return str(a["title"]).naturalnocasecmp_to(str(b["title"])) < 0
 
 
 # Tạo id từ tên game: "Age of Empires II" -> "age-of-empires-ii"; trùng thì thêm "-2", "-3"...

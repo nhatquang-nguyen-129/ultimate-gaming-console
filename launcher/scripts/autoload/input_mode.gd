@@ -12,7 +12,8 @@
 #   tất cả hàm đó được gọi. Tương tự pattern observer.
 extends Node
 
-# Phát ra khi người dùng đổi thiết bị (ví dụ đang dùng phím rồi bấm gamepad).
+# Phát ra khi người dùng đổi thiết bị (ví dụ đang dùng phím rồi bấm gamepad),
+# và cả khi đổi từ tay Xbox sang tay PlayStation (để gợi ý nút đổi theo).
 signal input_mode_changed(new_mode: Mode)
 
 # enum giống enum.Enum trong Python.
@@ -46,13 +47,11 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton:
 		if event.is_pressed():
-			_update_pad_style(event.device)
-			_set_mode(Mode.GAMEPAD)
+			_use_gamepad(event.device)
 	elif event is InputEventJoypadMotion:
 		var motion := event as InputEventJoypadMotion
 		if absf(motion.axis_value) > STICK_THRESHOLD:
-			_update_pad_style(motion.device)
-			_set_mode(Mode.GAMEPAD)
+			_use_gamepad(motion.device)
 	elif event is InputEventMouseMotion:
 		var mouse_motion := event as InputEventMouseMotion
 		if mouse_motion.relative.length() >= MOUSE_MOVE_THRESHOLD:
@@ -70,18 +69,58 @@ func mouse_recently_moved() -> bool:
 		and Time.get_ticks_msec() - _last_mouse_motion_msec <= MOUSE_RECENT_MSEC
 
 
-# Chữ gợi ý nút cho một action, theo thiết bị đang dùng.
+# Bảng gợi ý cho từng action. Mỗi mục: [hình dạng, chữ hoặc ký hiệu].
+#   "key"   : keycap bàn phím (khung viền, chữ bên trong)
+#   "round" : nút tròn trên tay cầm (nền sáng, chữ hoặc ký hiệu tối)
+#   "pill"  : nút dạng viên thuốc (LB, RB, View...)
+# Ký hiệu PlayStation ("cross", "circle", "square", "triangle") được ButtonGlyph TỰ VẼ bằng nét,
+# vì font Be Vietnam Pro không có các ký tự ✕ ○ □ △.
+const KEYBOARD_GLYPHS: Dictionary = {
+	"ui_accept": ["key", "Enter"], "ui_cancel": ["key", "Esc"], "options": ["key", "M"],
+	"favorite": ["key", "F"], "tab_prev": ["key", "Q"], "tab_next": ["key", "E"],
+	"eject": ["key", "T"],
+}
+const XBOX_GLYPHS: Dictionary = {
+	"ui_accept": ["round", "A"], "ui_cancel": ["round", "B"], "options": ["round", "X"],
+	"favorite": ["round", "Y"], "tab_prev": ["pill", "LB"], "tab_next": ["pill", "RB"],
+	"eject": ["pill", "View"],
+}
+const PLAYSTATION_GLYPHS: Dictionary = {
+	"ui_accept": ["round", "cross"], "ui_cancel": ["round", "circle"], "options": ["round", "square"],
+	"favorite": ["round", "triangle"], "tab_prev": ["pill", "L1"], "tab_next": ["pill", "R1"],
+	"eject": ["pill", "Share"],
+}
+# Tên đọc được của ký hiệu PlayStation, dùng khi phải ghi gợi ý ngay trong câu chữ.
+const PLAYSTATION_NAMES: Dictionary = {
+	"cross": "Cross", "circle": "Circle", "square": "Square", "triangle": "Triangle",
+}
+
+
+# Hình dạng gợi ý của một action theo thiết bị đang dùng: {"shape": ..., "text": ...}.
+# ButtonGlyph dùng hàm này để vẽ biểu tượng nút.
+func glyph_for(action: String) -> Dictionary:
+	var table: Dictionary = KEYBOARD_GLYPHS
+	if mode == Mode.GAMEPAD:
+		table = PLAYSTATION_GLYPHS if pad_style == PadStyle.PLAYSTATION else XBOX_GLYPHS
+	var entry: Array = table.get(action, ["key", action])
+	return {"shape": entry[0], "text": entry[1]}
+
+
+# Gợi ý nút dạng CHỮ, dùng khi phải nhắc nút ngay trong một câu
+# (ví dụ "Press F on a game..."). Còn thanh gợi ý thì dùng ButtonGlyph để có biểu tượng.
 # Ví dụ: prompt_for("ui_accept") -> "A" (Xbox), "Cross" (PlayStation) hoặc "Enter".
 func prompt_for(action: String) -> String:
-	if mode == Mode.GAMEPAD:
-		var xbox: Dictionary = {"ui_accept": "A", "ui_cancel": "B", "options": "Y", "eject": "View"}
-		var ps: Dictionary = {
-			"ui_accept": "Cross", "ui_cancel": "Circle", "options": "Triangle", "eject": "Share"
-		}
-		var table: Dictionary = ps if pad_style == PadStyle.PLAYSTATION else xbox
-		return table.get(action, action)
-	var keys: Dictionary = {"ui_accept": "Enter", "ui_cancel": "Esc", "options": "M", "eject": "E"}
-	return keys.get(action, action)
+	var text: String = glyph_for(action)["text"]
+	return PLAYSTATION_NAMES.get(text, text)
+
+
+func _use_gamepad(device: int) -> void:
+	var style_changed: bool = _update_pad_style(device)
+	if mode == Mode.GAMEPAD and style_changed:
+		# Vẫn là gamepad nhưng đổi loại tay cầm: báo để gợi ý vẽ lại.
+		input_mode_changed.emit(mode)
+	else:
+		_set_mode(Mode.GAMEPAD)
 
 
 func _set_mode(new_mode: Mode) -> void:
@@ -96,14 +135,18 @@ func _set_mode(new_mode: Mode) -> void:
 	input_mode_changed.emit(mode)
 
 
-func _update_pad_style(device: int) -> void:
+# Đoán loại tay cầm theo tên. Trả về true nếu loại tay cầm vừa thay đổi.
+func _update_pad_style(device: int) -> bool:
 	var joy_name: String = Input.get_joy_name(device).to_lower()
 	var is_ps: bool = (
 		joy_name.contains("ps4") or joy_name.contains("ps5") or joy_name.contains("playstation")
 		or joy_name.contains("dualsense") or joy_name.contains("dualshock")
 		or joy_name.contains("sony")
 	)
-	pad_style = PadStyle.PLAYSTATION if is_ps else PadStyle.XBOX
+	var new_style: PadStyle = PadStyle.PLAYSTATION if is_ps else PadStyle.XBOX
+	var changed: bool = new_style != pad_style
+	pad_style = new_style
+	return changed
 
 
 # --- Đăng ký action -------------------------------------------------------------
@@ -122,15 +165,22 @@ func _register_actions() -> void:
 	_add_key("ui_cancel", KEY_BACKSPACE)
 	_add_mouse_button("ui_cancel", MOUSE_BUTTON_XBUTTON1)
 
-	# Menu của tile: phím M, nút Y / Start
-	_ensure_action("options")
+	# Menu tùy chọn của game: phím M, nút X (Square trên tay PlayStation)
 	_add_key("options", KEY_M)
-	_add_joy_button("options", JOY_BUTTON_Y)
-	_add_joy_button("options", JOY_BUTTON_START)
+	_add_joy_button("options", JOY_BUTTON_X)
 
-	# Mở khay đĩa: phím E, nút View/Select (dùng từ Giai đoạn 3)
-	_ensure_action("eject")
-	_add_key("eject", KEY_E)
+	# Đánh dấu yêu thích: phím F, nút Y (Triangle)
+	_add_key("favorite", KEY_F)
+	_add_joy_button("favorite", JOY_BUTTON_Y)
+
+	# Chuyển tab Library / Recent / Favorites: phím Q / E, nút LB / RB
+	_add_key("tab_prev", KEY_Q)
+	_add_joy_button("tab_prev", JOY_BUTTON_LEFT_SHOULDER)
+	_add_key("tab_next", KEY_E)
+	_add_joy_button("tab_next", JOY_BUTTON_RIGHT_SHOULDER)
+
+	# Mở khay đĩa: phím T (Tray), nút View/Select (dùng từ Giai đoạn 3)
+	_add_key("eject", KEY_T)
 	_add_joy_button("eject", JOY_BUTTON_BACK)
 
 
