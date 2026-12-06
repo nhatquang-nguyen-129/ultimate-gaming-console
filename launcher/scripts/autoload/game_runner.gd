@@ -6,19 +6,64 @@
 # Gọi PowerShell mất khoảng nửa giây đến một giây, nên chạy trong luồng phụ
 # để giao diện không bị đứng.
 #
+# Tổ hợp Home (home_combo): đang chơi mà GIỮ Select + Start trên tay cầm khoảng 1 giây thì
+# launcher hiện lại (dùng khi game treo, hoặc launcher không nhận ra game đã thoát).
+# Home khi đó hiện hộp thoại "Resume Game / Close Game" (xem scenes/home/game_overlay).
+# Đọc tay cầm cả khi cửa sổ launcher không được focus nhờ cài đặt
+# input_devices/joypads/ignore_joypad_on_unfocused_application = false (mặc định của Godot).
+#
 # Signal:
 #   game_started(game_id)          game đã chạy, launcher thu nhỏ
 #   game_exited(game_id)           game đã thoát, launcher hiện lại
 #   launch_failed(game_id, message) không chạy được, message là câu thông báo thân thiện (tiếng Anh)
+#   home_requested(game_id)        người dùng giữ Select + Start khi đang chơi, launcher đã hiện lại
 extends Node
 
 signal game_started(game_id: String)
 signal game_exited(game_id: String)
 signal launch_failed(game_id: String, message: String)
+signal home_requested(game_id: String)
 
 const POLL_INTERVAL: float = 2.0
 # Với wait_process: chờ tối đa chừng này mili giây để tiến trình thật của game xuất hiện.
 const WAIT_PROCESS_GRACE_MSEC: int = 30000
+# Giữ Select + Start chừng này giây thì kích hoạt home_combo.
+const HOME_COMBO_HOLD: float = 0.8
+# Khi đang chơi game, launcher chỉ cần vài khung hình mỗi giây (để đọc tay cầm cho home_combo).
+const GAME_MODE_MAX_FPS: int = 15
+
+# Đoạn PowerShell khai báo vài hàm của user32.dll (Windows API) và hàm Focus-Window
+# để đưa một cửa sổ lên trước. Windows thường CHẶN chương trình chạy nền tự giành focus,
+# nên thử lần lượt 2 cách: AttachThreadInput, rồi giả lập bấm phím Alt nếu vẫn chưa được.
+const FOCUS_SCRIPT: String = """
+Add-Type -Namespace RetroDisc -Name User32 -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+[DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p);
+[DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool f);
+[DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+'@
+function Focus-Window([IntPtr]$h) {
+  $u = [RetroDisc.User32]
+  if ($u::IsIconic($h)) { $u::ShowWindow($h, 9) | Out-Null }
+  $fg = $u::GetForegroundWindow()
+  $me = $u::GetCurrentThreadId()
+  $other = $u::GetWindowThreadProcessId($fg, [IntPtr]::Zero)
+  $u::AttachThreadInput($me, $other, $true) | Out-Null
+  $u::BringWindowToTop($h) | Out-Null
+  $u::SetForegroundWindow($h) | Out-Null
+  $u::AttachThreadInput($me, $other, $false) | Out-Null
+  if ($u::GetForegroundWindow() -ne $h) {
+    $u::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
+    $u::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+    $u::SetForegroundWindow($h) | Out-Null
+  }
+}
+"""
 
 var is_game_running: bool = false
 var is_launching: bool = false
@@ -32,6 +77,10 @@ var _launch_task: int = -1
 var _poll_task: int = -1
 var _window_mode_before: Window.Mode = Window.MODE_WINDOWED
 var _poll_timer: Timer
+var _combo_held: float = 0.0
+var _combo_fired: bool = false
+var _close_task: int = -1
+var _window_tasks: Array[int] = []
 
 
 func _ready() -> void:
@@ -40,6 +89,29 @@ func _ready() -> void:
 	_poll_timer.wait_time = POLL_INTERVAL
 	_poll_timer.timeout.connect(_on_poll_timer)
 	add_child(_poll_timer)
+
+
+# _process chạy mỗi khung hình (kể cả khi launcher đang thu nhỏ): chỉ để bắt home_combo.
+func _process(delta: float) -> void:
+	if not is_game_running or not _is_home_combo_pressed():
+		_combo_held = 0.0
+		_combo_fired = false
+		return
+	_combo_held += delta
+	if _combo_held >= HOME_COMBO_HOLD and not _combo_fired:
+		_combo_fired = true  # giữ tiếp cũng không kích hoạt lại, phải thả ra rồi giữ lại
+		return_to_launcher()
+
+
+# Có tay cầm nào đang giữ cùng lúc Select (Back/View/Share) và Start (Menu/Options) không?
+func _is_home_combo_pressed() -> bool:
+	for device: int in Input.get_connected_joypads():
+		if (
+			Input.is_joy_button_pressed(device, JOY_BUTTON_BACK)
+			and Input.is_joy_button_pressed(device, JOY_BUTTON_START)
+		):
+			return true
+	return false
 
 
 func launch(game: Dictionary) -> void:
@@ -190,24 +262,104 @@ func _finish_game() -> void:
 	game_exited.emit(finished_id)
 
 
+# --- home_combo: hiện launcher khi game vẫn đang chạy --------------------------------
+
+
+# Hiện lại launcher mà KHÔNG dừng game. Home sẽ hỏi Resume Game / Close Game.
+func return_to_launcher() -> void:
+	if not is_game_running:
+		return
+	_show_launcher_window()
+	home_requested.emit(current_game_id)
+
+
+# Thu nhỏ launcher lại và đưa cửa sổ game lên trước.
+func resume_game() -> void:
+	if not is_game_running:
+		return
+	_enter_game_mode()
+	var script: String = (
+		FOCUS_SCRIPT
+		+ (
+			"$ids = @(%d)\n" % _pid
+			+ "$name = %s\n" % WindowsShell.quote(_wait_process.get_basename())
+			+ "if ($name) { $ids += @(Get-Process -Name $name -ErrorAction SilentlyContinue).Id }\n"
+			+ "$p = Get-Process -Id $ids -ErrorAction SilentlyContinue |"
+			+ " Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1\n"
+			+ "if ($p) { Focus-Window $p.MainWindowHandle }\n"
+		)
+	)
+	_run_window_script(script)
+
+
+# Đóng hẳn game (giống "End task" trong Task Manager): tiến trình bị dừng ngay,
+# phần chưa lưu trong game sẽ mất. KHÔNG xóa file nào của game.
+func close_game() -> void:
+	if not is_game_running or _close_task != -1:
+		return
+	_close_task = WorkerThreadPool.add_task(_close_in_thread.bind(_pid, _wait_process))
+
+
+func _close_in_thread(pid: int, wait_process: String) -> void:
+	# /T: dừng cả các tiến trình con, /F: dừng ngay không chờ game hỏi lại.
+	OS.execute("taskkill.exe", ["/PID", str(pid), "/T", "/F"], [], true)
+	if wait_process != "":
+		OS.execute("taskkill.exe", ["/IM", wait_process, "/T", "/F"], [], true)
+	call_deferred("_on_close_done")
+
+
+func _on_close_done() -> void:
+	WorkerThreadPool.wait_for_task_completion(_close_task)
+	_close_task = -1
+	if is_game_running:
+		_finish_game()
+
+
 # --- Thu nhỏ / khôi phục launcher ---------------------------------------------------
 
 
 func _enter_game_mode() -> void:
 	var window: Window = get_window()
-	_window_mode_before = window.mode
+	if window.mode != Window.MODE_MINIMIZED:
+		_window_mode_before = window.mode
 	window.mode = Window.MODE_MINIMIZED
 	OS.low_processor_usage_mode = true  # chỉ vẽ lại khi cần, gần như không tốn CPU/GPU
+	Engine.max_fps = GAME_MODE_MAX_FPS
 
 
 func _exit_game_mode() -> void:
+	_show_launcher_window()
+
+
+func _show_launcher_window() -> void:
 	OS.low_processor_usage_mode = false
+	Engine.max_fps = 0  # 0 = không giới hạn (theo V-Sync)
 	var window: Window = get_window()
 	window.mode = _window_mode_before
-	window.grab_focus()  # đưa cửa sổ launcher lên trước và nhận bàn phím / chuột
+	window.grab_focus()
+	# Windows có thể chặn launcher tự lên trước (vì người dùng đang ở cửa sổ game),
+	# nên nhờ thêm PowerShell đưa cửa sổ launcher lên trước.
+	var hwnd: int = DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)
+	_run_window_script(FOCUS_SCRIPT + "Focus-Window ([IntPtr]%d)\n" % hwnd)
+
+
+func _run_window_script(script: String) -> void:
+	var task_id: int = WorkerThreadPool.add_task(WindowsShell.run_powershell.bind(script))
+	_window_tasks.append(task_id)
+	_clean_window_tasks.call_deferred()
+
+
+# Dọn các tác vụ đã chạy xong (WorkerThreadPool yêu cầu gọi wait_for_task_completion).
+func _clean_window_tasks() -> void:
+	for task_id: int in _window_tasks.duplicate():
+		if WorkerThreadPool.is_task_completed(task_id):
+			WorkerThreadPool.wait_for_task_completion(task_id)
+			_window_tasks.erase(task_id)
+	if not _window_tasks.is_empty():
+		get_tree().create_timer(0.5).timeout.connect(_clean_window_tasks)
 
 
 func _exit_tree() -> void:
-	for task_id: int in [_launch_task, _poll_task]:
+	for task_id: int in [_launch_task, _poll_task, _close_task] + _window_tasks:
 		if task_id != -1:
 			WorkerThreadPool.wait_for_task_completion(task_id)

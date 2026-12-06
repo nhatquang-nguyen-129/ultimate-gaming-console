@@ -1,6 +1,7 @@
 # Artwork — autoload nạp ảnh của game từ <thư viện>/games/<id>/art/ (CLAUDE.md mục 8.2).
 #
-# Mỗi game chỉ cần MỘT ảnh: art/cover.jpg (hoặc .png / .jpeg / .webp), khuyến nghị 1920×1080.
+# Mỗi game chỉ cần MỘT ảnh: art/cover.jpg (hoặc .png / .jpeg / .webp), BẮT BUỘC đúng 1920×1080.
+# Ảnh khác kích thước bị từ chối khi import, và bị bỏ qua (coi như chưa có ảnh) khi nạp.
 # Ảnh này dùng cho cả tile trên hàng game lẫn ảnh nền toàn màn hình.
 # Từ một ảnh, launcher tạo 2 kích thước:
 #   "thumb" : bản nhỏ 480×270 cho tile (nạp cho mọi game, tốn ít bộ nhớ)
@@ -10,9 +11,9 @@
 # Xong thì phát signal art_loaded. Không có ảnh thì dùng ảnh dải màu sinh tự động.
 #
 # Đổi ảnh (Giai đoạn 4):
-#   Artwork.set_cover_from_file(id, "C:/Pictures/abc.png")  # chép + thu nhỏ + lưu thành cover.jpg
+#   Artwork.set_cover_from_file(id, "C:/Pictures/abc.png")  # kiểm tra 1920×1080, lưu cover.jpg
 #   Artwork.remove_cover(id)                                 # quay về ảnh dải màu tự sinh
-#   Artwork.reload_cover(id)                                 # đọc lại sau khi tự chép file vào
+#   Artwork.reload_cover(id)                                 # kiểm tra file tự chép vào
 #   → xong thì phát cover_changed(id, message), lỗi thì phát cover_failed(id, message)
 #     (message là câu thông báo tiếng Anh để hiện toast)
 #
@@ -34,8 +35,8 @@ const EXTENSIONS: Array[String] = ["jpg", "png", "jpeg", "webp"]
 # Định dạng ảnh nhận khi người dùng chọn / kéo thả (bmp, tga cũng đọc được).
 const IMPORT_EXTENSIONS: Array[String] = ["jpg", "jpeg", "png", "webp", "bmp", "tga"]
 const JPG_QUALITY: float = 0.9
-# Ảnh nhỏ hơn mức này thì vẫn nhận nhưng báo là sẽ bị mờ.
-const MIN_RECOMMENDED_WIDTH: int = 1280
+# Kích thước bắt buộc của ảnh bìa.
+const REQUIRED_SIZE: Vector2i = Vector2i(1920, 1080)
 const SIZES: Dictionary = {
 	"thumb": Vector2i(480, 270),
 	"full": Vector2i(1920, 1080),
@@ -105,7 +106,7 @@ func set_cover_from_file(game_id: String, source_path: String) -> void:
 	if _import_tasks.has(game_id):
 		return  # đang lưu một ảnh khác cho game này
 	if not is_image_file(source_path):
-		cover_failed.emit(game_id, "This file type is not supported. Use a JPG, PNG or WebP image.")
+		cover_failed.emit(game_id, "Use a JPG, PNG or WebP image")
 		return
 	var folder: String = Library.art_dir(game_id)
 	_import_tasks[game_id] = WorkerThreadPool.add_task(
@@ -123,10 +124,21 @@ func remove_cover(game_id: String) -> void:
 # Đọc lại ảnh từ thư mục art/ (sau khi người dùng tự chép file cover.jpg vào).
 func reload_cover(game_id: String) -> void:
 	clear_cache(game_id)
-	var message: String = "Artwork reloaded"
-	if find_cover_file(game_id) == "":
-		message = "No artwork found in the folder. Add a file named cover.jpg"
-	cover_changed.emit(game_id, message)
+	var path: String = find_cover_file(game_id)
+	if path == "":
+		cover_failed.emit(game_id, "No cover.jpg in the artwork folder")
+		return
+	if _import_tasks.has(game_id):
+		return
+	# Đọc ảnh để kiểm tra kích thước: chạy ở luồng phụ như mọi lần đọc ảnh khác.
+	_import_tasks[game_id] = WorkerThreadPool.add_task(_check_in_thread.bind(game_id, path))
+
+
+# Câu báo lỗi khi ảnh sai kích thước, rỗng nếu đúng 1920×1080.
+func size_error(image: Image) -> String:
+	if image.get_size() == REQUIRED_SIZE:
+		return ""
+	return "Use a 1920 × 1080 image (this one is %d × %d)" % [image.get_width(), image.get_height()]
 
 
 func find_cover_file(game_id: String) -> String:
@@ -168,7 +180,8 @@ func make_gradient(colors: Array, radial: bool) -> Texture2D:
 
 func _load_in_thread(key: String, game_id: String, size: String, path: String) -> void:
 	var image := Image.new()
-	if image.load(path) != OK:
+	# Ảnh sai kích thước bị bỏ qua: game hiện ảnh dải màu như khi chưa có ảnh.
+	if image.load(path) != OK or image.get_size() != REQUIRED_SIZE:
 		call_deferred("_on_loaded", key, game_id, size, null)
 		return
 	_fit_inside(image, SIZES[size])
@@ -184,15 +197,17 @@ func _fit_inside(image: Image, max_size: Vector2i) -> void:
 	image.resize(maxi(1, int(w * ratio)), maxi(1, int(h * ratio)), Image.INTERPOLATE_LANCZOS)
 
 
-# Đọc ảnh nguồn, thu nhỏ về tối đa 1920×1080, lưu thành art/cover.jpg (xóa cover.* cũ).
+# Đọc ảnh nguồn, kiểm tra đúng 1920×1080, lưu thành art/cover.jpg (xóa cover.* cũ).
 # Lưu thành JPG để ảnh nào cũng nạp nhanh như nhau (PNG 4K có thể nặng hàng chục MB).
 func _import_in_thread(game_id: String, source_path: String, folder: String) -> void:
 	var image := Image.new()
 	if image.load(source_path) != OK:
-		call_deferred("_on_imported", game_id, "This image could not be read.", false)
+		call_deferred("_on_imported", game_id, "Could not read this image")
 		return
-	var small: bool = image.get_width() < MIN_RECOMMENDED_WIDTH
-	_fit_inside(image, SIZES["full"])
+	var error: String = size_error(image)
+	if error != "":
+		call_deferred("_on_imported", game_id, error)
+		return
 	if image.detect_alpha() != Image.ALPHA_NONE:
 		# JPG không có độ trong suốt: đặt ảnh lên nền đen trước khi lưu.
 		# blend_rect cần 2 ảnh cùng định dạng, nên nền đen cũng là RGBA rồi mới đổi sang RGB.
@@ -203,18 +218,26 @@ func _import_in_thread(game_id: String, source_path: String, folder: String) -> 
 		flat.convert(Image.FORMAT_RGB8)
 		image = flat
 	if DirAccess.make_dir_recursive_absolute(folder) != OK:
-		call_deferred("_on_imported", game_id, "Could not create the artwork folder.", false)
+		call_deferred("_on_imported", game_id, "Could not create the artwork folder")
 		return
 	# Ghi ra file tạm trước, thành công mới thay ảnh cũ (giống cách ghi JSON an toàn).
 	var temp_path: String = folder.path_join("cover.tmp.jpg")
 	if image.save_jpg(temp_path, JPG_QUALITY) != OK:
-		call_deferred("_on_imported", game_id, "Could not save the artwork.", false)
+		call_deferred("_on_imported", game_id, "Could not save the artwork")
 		return
 	_delete_cover_files(folder)
 	if DirAccess.rename_absolute(temp_path, folder.path_join("cover.jpg")) != OK:
-		call_deferred("_on_imported", game_id, "Could not save the artwork.", false)
+		call_deferred("_on_imported", game_id, "Could not save the artwork")
 		return
-	call_deferred("_on_imported", game_id, "", small)
+	call_deferred("_on_imported", game_id, "")
+
+
+func _check_in_thread(game_id: String, path: String) -> void:
+	var image := Image.new()
+	var error: String = "Could not read cover.jpg"
+	if image.load(path) == OK:
+		error = size_error(image)
+	call_deferred("_on_checked", game_id, error)
 
 
 func _delete_cover_files(folder: String) -> void:
@@ -227,7 +250,7 @@ func _delete_cover_files(folder: String) -> void:
 # --- Quay về luồng chính ---------------------------------------------------------
 
 
-func _on_imported(game_id: String, error: String, small: bool) -> void:
+func _on_imported(game_id: String, error: String) -> void:
 	if _import_tasks.has(game_id):
 		WorkerThreadPool.wait_for_task_completion(_import_tasks[game_id])
 		_import_tasks.erase(game_id)
@@ -236,10 +259,17 @@ func _on_imported(game_id: String, error: String, small: bool) -> void:
 		cover_failed.emit(game_id, error)
 		return
 	clear_cache(game_id)
-	var message: String = "Artwork updated"
-	if small:
-		message = "Artwork updated, but the image is small and may look blurry"
-	cover_changed.emit(game_id, message)
+	cover_changed.emit(game_id, "Artwork updated")
+
+
+func _on_checked(game_id: String, error: String) -> void:
+	if _import_tasks.has(game_id):
+		WorkerThreadPool.wait_for_task_completion(_import_tasks[game_id])
+		_import_tasks.erase(game_id)
+	if error != "":
+		cover_failed.emit(game_id, error)
+		return
+	cover_changed.emit(game_id, "Artwork reloaded")
 
 
 func _on_loaded(key: String, game_id: String, size: String, image: Image) -> void:
@@ -252,7 +282,9 @@ func _on_loaded(key: String, game_id: String, size: String, image: Image) -> voi
 		request(game_id, size)
 		return
 	if image == null:
-		push_warning("Artwork: không đọc được ảnh bìa của game %s" % game_id)
+		push_warning(
+			"Artwork: ảnh bìa của game %s không đọc được hoặc không phải 1920×1080" % game_id
+		)
 		_cache[key] = null
 		return
 	var texture: ImageTexture = ImageTexture.create_from_image(image)

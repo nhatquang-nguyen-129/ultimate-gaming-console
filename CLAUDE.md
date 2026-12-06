@@ -41,7 +41,7 @@ Toàn bộ dự án là **một project Godot** trong `launcher/`.
 | Test | **gdUnit4** | Cho phần logic (Library, Settings, gợi ý shortcut…) |
 | Lint / format | **gdtoolkit** (`pip install gdtoolkit` → `gdformat`, `gdlint`) | |
 | Editor | VS Code + extension "godot-tools", hoặc editor có sẵn của Godot | |
-| Icon cho `.exe` khi export | **rcedit** | Cấu hình trong Editor Settings → Export → Windows |
+| Icon cho `.exe` khi export | Có sẵn trong Godot (`application/modify_resources`) | Godot 4.7 tự gắn icon `config/icon` vào `.exe`, không cần rcedit. Preset ở `launcher/export_presets.cfg`. Project tắt `editor/export/convert_text_resources_to_binary`: bước chuyển `.tscn` sang nhị phân của Godot 4.7 làm rơi thuộc tính `PackedStringArray` (ví dụ `fixed_prompts` của PromptBar) |
 | Font | **Be Vietnam Pro** hoặc **Inter** (OFL) | Giao diện tiếng Anh, nhưng font vẫn phải có đủ dấu tiếng Việt vì tên game có thể là tiếng Việt |
 | Âm thanh UI, icon nút | **Kenney UI Audio**, **Kenney Input Prompts** (CC0) | Ghi nguồn trong `assets/CREDITS.md` |
 
@@ -61,12 +61,13 @@ Nền tảng: **chỉ Windows 10/11**.
    │  ├─ boot/                  # Màn hình khởi động (logo + âm thanh)
    │  ├─ home/                  # Màn hình chính: ảnh nền + 2 hàng
    │  ├─ add_game/              # Card "+": chọn exe, chờ đĩa, chờ cài, gợi ý shortcut
-   │  ├─ game_options/          # Menu tùy chọn của tile: Play / Rename / Move in Favorites / Change Artwork / Remove from Library
+   │  ├─ game_options/          # Menu tùy chọn của tile: Rename / Sort / Change Artwork / Remove from Library
    │  ├─ settings/              # Nội dung tab Settings (SettingsPanel)
-   │  └─ components/            # GameTile, ButtonGlyph, PromptBar, Toast...
+   │  └─ components/            # GameTile, ButtonGlyph, PromptBar, Toast, VirtualKeyboard...
    ├─ scripts/
    │  ├─ autoload/              # Singleton toàn cục (xem mục 5)
-   │  └─ json_file.gd           # Đọc/ghi JSON an toàn (ghi file tạm rồi đổi tên)
+   │  ├─ json_file.gd           # Đọc/ghi JSON an toàn (ghi file tạm rồi đổi tên)
+   │  └─ windows_shell.gd       # Chạy script PowerShell (-EncodedCommand), chỉ gọi trong luồng phụ
    ├─ assets/
    │  ├─ fonts/  sounds/  images/  shaders/
    │  ├─ theme/launcher_theme.tres   # Theme chung: font, Button, LineEdit
@@ -87,7 +88,8 @@ Nền tảng: **chỉ Windows 10/11**.
 | `DiscWatcher` | Tìm các ổ đĩa quang, poll mỗi ~1,5s; phát `disc_inserted(drive: String, label: String)` và `disc_removed(drive: String)`; mở khay (eject) |
 | `GameRunner` | Chạy game, theo dõi tiến trình, phát `game_started(game_id)` và `game_exited(game_id)`; giữ cờ `is_game_running` |
 | `GameFinder` | Tìm game đã cài để thêm bằng gamepad: đọc shortcut `.lnk` (Desktop, Start Menu) + quét thư mục game, chạy trong luồng phụ; phát `search_finished(results)` |
-| `Sfx` | Phát âm thanh UI (di chuyển, chọn, quay lại, đĩa vào, thêm game xong) |
+| `AutoStart` | Bật / tắt "Start with Windows" (registry `HKCU\...\Run`, giá trị `RetroDisc`), đọc / ghi trong luồng phụ; phát `changed(enabled, message)` |
+| `Sfx` | Phát âm thanh UI (khởi động, di chuyển, chọn, quay lại, đĩa vào, thêm game xong) |
 
 Nguyên tắc: **scene giao tiếp với autoload qua signal**. Scene không tự đọc file, ổ đĩa hay gọi PowerShell.
 
@@ -150,7 +152,11 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
   tasklist /FI "PID eq 1234" /NH
   ```
   Nếu entry có `wait_process` (exe chính chỉ là trình khởi chạy rồi tự thoát) thì kiểm tra theo tên: `tasklist /FI "IMAGENAME eq game.exe"`.
-- Khi game chạy: launcher **thu nhỏ cửa sổ**, dừng animation, tắt nhạc nền, bật `low_processor_mode`. Khi game thoát: khôi phục cửa sổ, đưa lên trước.
+- Khi game chạy: launcher **thu nhỏ cửa sổ**, bật `low_processor_mode`, `Engine.max_fps = 15`. Khi game thoát: khôi phục cửa sổ, đưa lên trước. Windows hay chặn chương trình chạy nền tự giành focus, nên `GameRunner` gọi thêm PowerShell (`SetForegroundWindow` + `AttachThreadInput`, dự phòng bằng cách giả lập phím Alt).
+- **`home_combo`** (giữ Select + Start khoảng 0,8 giây khi đang chơi): launcher hiện lại mà **không dừng game**, Home mở `GameOverlay` (`scenes/home/game_overlay`):
+  - **Resume Game** (hoặc B / Esc): thu nhỏ launcher, đưa cửa sổ game lên trước.
+  - **Close Game**: bấm 2 lần để xác nhận, rồi `taskkill /PID <pid> /T /F` (và `/IM <wait_process>` nếu có). Giống "End task", phần chưa lưu trong game bị mất, **không xóa file nào**.
+  - Game tự thoát trong lúc hộp thoại đang mở thì hộp thoại tự đóng.
 - **Game cần quyền Admin** (UAC không bấm được bằng gamepad): báo lỗi thân thiện, hướng dẫn đặt chế độ tương thích một lần hoặc chạy launcher bằng quyền Admin.
 
 ## 6. Định dạng dữ liệu
@@ -203,6 +209,12 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
 - `favorite_order`: thứ tự game Favorite do người dùng tự sắp (kéo thả / Move). Rỗng = Favorite xếp theo Recent. Game vừa được đánh dấu Favorite mà chưa có trong danh sách thì đứng đầu nhóm Favorite.
 - **"Remove from Library" chỉ gỡ game khỏi launcher:** xóa entry + thư mục `games/<id>/` của launcher (chỉ chứa ảnh), **tuyệt đối không đụng tới file game trên ổ**. Launcher không có chức năng xóa / gỡ cài đặt game.
 
+### 5.6 Khởi động cùng Windows
+- `AutoStart` ghi giá trị `RetroDisc` vào `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (không cần quyền Admin), chỉ đụng tới đúng giá trị này.
+- Lệnh ghi vào: bản export → `"<đường dẫn>\RetroDisc.exe"`. Chạy từ source → `"<godot.exe>" --path "<thư mục launcher>"`.
+- Trạng thái thật nằm trong registry, không lưu trong `settings.json`. Bản export bị dời sang thư mục khác thì lúc mở launcher tự cập nhật lại đường dẫn.
+- Kết hợp với chế độ toàn màn hình + màn hình Boot: bật máy là vào thẳng launcher.
+
 ### 6.3 `settings.json`
 ```json
 {
@@ -210,9 +222,11 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
   "library_path": "",
   "disc_drives": [],
   "scan_folders": ["C:/Games"],
-  "audio": { "music": 0.6, "sfx": 0.8 }
+  "audio": { "music": 0.6, "sfx": 0.8 },
+  "fullscreen": true
 }
 ```
+- `fullscreen`: `true` = toàn màn hình (`Window.MODE_FULLSCREEN`, kiểu borderless để chuyển qua lại với game nhanh), `false` = cửa sổ thường. Đổi trong tab Settings.
 - `library_path` rỗng = `user://library`.
 - `disc_drives` rỗng = tự phát hiện ổ đĩa quang (mục 5.3).
 
@@ -221,6 +235,7 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
 ### 7.1 Chung
 - **Ngôn ngữ giao diện: tiếng Anh.** Mọi chữ hiển thị cho người dùng (nút, tiêu đề, thông báo, toast, gợi ý nút) viết bằng tiếng Anh. Chú thích trong code và giao tiếp với chủ dự án vẫn bằng tiếng Việt (mục 2).
 - **Toàn màn hình**, 1920×1080 làm chuẩn, `stretch mode = canvas_items`, `aspect = expand`.
+- **Hạn chế chữ**: không có đoạn mô tả / giải thích / "Tip" trên màn hình. Nút và tiêu đề là câu ngắn kiểu việc cần làm ("Choose an image file", "Finish the installer, then choose Done Installing"). Yêu cầu (ví dụ kích thước ảnh) thì **kiểm tra khi làm**, sai thì báo ngắn bằng toast / dòng lỗi, không viết sẵn lên màn hình. Chỉ giữ cảnh báo an toàn thật cần thiết, viết ngắn ("Game files stay on your PC.").
 - Âm thanh cho mọi thao tác: di chuyển, chọn, quay lại, đĩa vào, thêm game xong.
 - Phong cách lấy cảm hứng từ home screen console hiện đại, nhưng **không dùng logo, icon, màu đặc trưng, font hay âm thanh có bản quyền của Microsoft / Sony / Nintendo**. Tự chọn màu nhấn riêng.
 
@@ -231,9 +246,7 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
 │                                                              │
 │  ẢNH BÌA 1920×1080 CỦA GAME ĐANG CHỌN PHỦ TOÀN MÀN HÌNH       │  ← Hero (tối dần bên trái + dưới)
 │                                                              │
-│  GAME.EXE  ·  ADDED 2026-12-06                               │  ← MetaLabel
 │  Tên Game Rất To                                             │  ← TitleLabel
-│  (EXE) (3 PLAYS) (FAVORITE)                                  │  ← Chips
 │  Played today  ·  1 h 30 min in total                        │  ← PlayedLabel
 │  ( Play )  ( Options )  ( ★ )                                │  ← Actions (ô Add a Game: không có)
 │                                                              │
@@ -243,14 +256,15 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
 │ A Play   X Options   Y Favorite   LB RB Tabs           3 / 12│  ← PromptBar, CounterLabel
 └──────────────────────────────────────────────────────────────┘
 ```
+- **InfoBox** chỉ có tên game, dòng "Played…" và các nút: không hiện tên file exe, ngày thêm hay pill (EXE / FAVORITE…); game Favorite đã có ★ trên tile.
 - **Hero**: ảnh bìa của game đang chọn (2 `TextureRect` chồng nhau, crossfade). Trong lúc chờ bản `full` thì hiện tạm bản `thumb`. Không có ảnh thì dùng dải màu.
 - **Tab**: chỉ có `Library` và `Settings`.
-  - `Library`: hàng tile theo thứ tự **[ + ] Add a Game → game Favorite (ghim) → các game khác theo Recent** (`Library.get_home_games()`). "Recent" = hoạt động gần nhất: lần chơi gần nhất, hoặc lúc thêm vào nếu chưa chơi. Mở launcher thì chọn sẵn game đầu tiên (ngay sau ô Add a Game).
-  - `Settings` (`scenes/settings/settings_panel`): thay chỗ InfoBox + GameRow. Bản tối thiểu: âm lượng hiệu ứng, sắp lại Favorite theo Recent, mở thư mục dữ liệu, phiên bản. Mở rộng ở Giai đoạn 5. Các mục là Button dùng hệ thống focus; B = về tab Library.
-- **Ô Add a Game**: màu xanh nhấn, luôn ở đầu hàng, **không có nút Play / Options / ★** (bấm A trên ô là mở hộp thoại).
+  - `Library`: hàng tile theo thứ tự **[ + ] Add a Game → game Favorite (ghim) → các game khác theo Recent** (`Library.get_home_games()`). "Recent" = hoạt động gần nhất: lần chơi gần nhất, hoặc lúc thêm vào nếu chưa chơi. Mở launcher (sau màn hình Boot) thì chọn sẵn ô Add a Game.
+  - `Settings` (`scenes/settings/settings_panel`): thay chỗ InfoBox + GameRow. Các mục: **Sound effects** (0–100%, A đổi vòng, ←/→ tăng giảm), **Display** (Full screen / Window), **Start with Windows** (On / Off), **Sort Favorites by recent play**, **Open launcher data folder**, **Exit RetroDisc** (bấm 2 lần), dòng phiên bản. Các mục là Button dùng hệ thống focus; B = về tab Library.
+- **Ô Add a Game**: màu xanh nhấn, luôn ở đầu hàng, **không có nút Play / Options / ★** (bấm A trên ô là mở hộp thoại). Khi chọn ô này: không hiện chữ ở vùng thông tin, ảnh nền là nền sóng của màn hình Boot (`WaveBackground`) kèm logo + chữ RetroDisc ở giữa (`AddHero`), hiện / ẩn mờ dần. Logo không nền ở `assets/images/logo.svg` (Boot + Home); `icon.svg` có nền là icon của `.exe`.
 - **Favorite**: Y / F hoặc nút ★ để đánh dấu / bỏ. Tile Favorite có **huy hiệu ★ ở góc trên bên trái** (vẽ bằng đa giác). Mặc định Favorite xếp theo Recent; người dùng đổi vị trí bằng:
   - **Kéo thả chuột**: kéo một tile Favorite thả lên tile Favorite khác (drag & drop có sẵn của Godot). Click chuột tính khi thả nút để không lẫn với kéo.
-  - **Chế độ Move** (dùng được với tay cầm): Options → **Move in Favorites** → ←/→ đổi chỗ trong nhóm Favorite, A = lưu, B = hủy. Tile đang di chuyển có viền màu nhấn.
+  - **Chế độ Move** (dùng được với tay cầm): Options → **Sort** → ←/→ đổi chỗ trong nhóm Favorite, A = lưu, B = hủy. Tile đang di chuyển có viền màu nhấn.
   - Settings → **Sort Favorites by recent play** bỏ thứ tự tự sắp.
 - **GameRow**: tile 16:9 ở cuối màn hình. Tile đang chọn to hơn, viền trắng, luôn nằm ở lề trái; tile phía trước trượt ra ngoài mép trái. Cuộn mượt bằng Tween (easing out cubic).
 - **Hai vùng điều khiển**:
@@ -261,25 +275,27 @@ Godot không có API sẵn. `DiscWatcher.eject()` chạy một script PowerShell
 - **TopBar**: tên launcher, tab, đồng hồ, tên đĩa khi có đĩa trong ổ.
 
 ### 7.3 Điều khiển: chuột + bàn phím + gamepad
-Mọi màn hình **trong launcher** đều dùng được cả hai loại. Code chỉ dùng **action** trong Input Map, không xử lý phím/nút thô. Các action bổ sung được **đăng ký bằng code** trong `InputMode._register_actions()` (dễ đọc hơn định dạng của `project.godot`); muốn đổi phím thì sửa ở đó.
+Mọi màn hình **trong launcher** đều dùng được cả hai loại. Code chỉ dùng **action** trong Input Map, không xử lý phím/nút thô. Lưu ý: từ Godot 4.7, `ui_accept` / `ui_cancel` có sẵn **không còn gán nút A / B** của tay cầm, nên `InputMode` tự thêm. Các action bổ sung được **đăng ký bằng code** trong `InputMode._register_actions()` (dễ đọc hơn định dạng của `project.godot`); muốn đổi phím thì sửa ở đó.
 
 | Action | Bàn phím | Chuột | Gamepad |
 |---|---|---|---|
 | `ui_left/right/up/down` | Mũi tên, WASD | Lăn chuột = trái/phải | D-pad, cần trái |
 | `ui_accept` | Enter, Space | Click trái | A |
-| `ui_cancel` (quay lại) | Esc, Backspace | Nút Back của chuột | B |
+| `ui_cancel` (quay lại) | Esc (không dùng Backspace: Backspace là để xóa chữ trong ô nhập) | Nút Back của chuột | B |
 | `options` (menu của game) | M | Click phải | X (Square) |
 | `favorite` (đánh dấu ★, ghim lên đầu) | F | — | Y (Triangle) |
 | `tab_prev` / `tab_next` (Library / Settings) | Q / E | Click vào tab | LB / RB |
 | `eject` | T | — | Select/View |
-| `home_combo` | — | — | Giữ Select + Start |
+| `home_combo` (khi đang chơi game) | — | — | Giữ Select + Start ~0,8 giây |
 
 - **Chuột trỏ là chọn**: rê chuột lên tile thì chọn tile đó; click tile đang chọn để khóa card, rồi click Play để chơi. Chỉ xử lý hover khi chuột **thật sự di chuyển**, để không giành lựa chọn khi đang dùng gamepad.
 - **`InputMode`**: tự nhận thiết bị vừa dùng, **không cần nút chuyển chế độ**. Dùng gamepad thì ẩn con trỏ, gợi ý nút đổi ngay sang biểu tượng tay cầm (Xbox: nút tròn A/B/X/Y, LB/RB; PlayStation: ✕ ○ □ △, L1/R1, chọn theo `Input.get_joy_name()`). Dùng chuột/phím thì hiện con trỏ, gợi ý dạng keycap **Enter / Esc / M…**. Bảng biểu tượng nằm trong `InputMode` (`KEYBOARD_GLYPHS`, `XBOX_GLYPHS`, `PLAYSTATION_GLYPHS`).
 - **Gợi ý nút trên màn hình** dùng 2 component: `ButtonGlyph` (tự vẽ biểu tượng của một action, ký hiệu PS vẽ bằng nét vì font không có) và `PromptBar` (hàng "[glyph] Chữ"; gợi ý cố định đặt bằng `fixed_prompts` trong `.tscn`, gợi ý đổi theo ngữ cảnh gọi `set_prompts()`). Khi cần nhắc nút trong một câu chữ thì dùng `InputMode.prompt_for(action)`.
 - Menu và popup dùng **hệ thống focus có sẵn** của Godot (`grab_focus()`, focus neighbor). Riêng hàng tile ở Home tự viết logic cuộn.
-- `input_devices/joypads/ignore_joypad_on_unfocused_application = false`, để `home_combo` hoạt động cả khi đang chơi game (ví dụ game treo hoặc launcher không nhận ra game đã thoát). Khi `GameRunner.is_game_running == true`, launcher **bỏ qua mọi input trừ `home_combo`**.
-- Những chỗ chỉ dùng được chuột/phím (chấp nhận được): kéo thả file, hộp thoại chọn file của Windows, gõ tên game, bộ cài game, UAC.
+- `home_combo` không phải action trong Input Map (là tổ hợp 2 nút): `GameRunner._process()` đọc thẳng `Input.is_joy_button_pressed()`.
+- `input_devices/joypads/ignore_joypad_on_unfocused_application = false` (mặc định của Godot), để `home_combo` hoạt động cả khi đang chơi game (ví dụ game treo hoặc launcher không nhận ra game đã thoát). Khi `GameRunner.is_game_running == true`, launcher **bỏ qua mọi input trừ `home_combo`**.
+- **Bàn phím ảo** (`components/virtual_keyboard`, đặt trong Home): đang dùng tay cầm mà bấm A trên một ô nhập chữ (LineEdit) thì bàn phím ảo hiện ra, dialog không cần viết thêm code. D-pad + A gõ, X xóa, Y dấu cách, LB Shift, Start (action `kb_done`) = xong (ghi chữ vào ô rồi phát `text_submitted`, giống bấm Enter), B = hủy. Có hàng ă â đ ê ô ơ ư và 5 phím dấu đặt dấu cho chữ cuối vừa gõ. Bấm một phím trên bàn phím thật thì bàn phím ảo đóng, gõ thẳng vào ô.
+- Những chỗ chỉ dùng được chuột/phím (chấp nhận được): kéo thả file, hộp thoại chọn file của Windows, bộ cài game, UAC.
 
 ## 8. Thêm game & quản lý ảnh
 
@@ -308,10 +324,12 @@ Launcher **không tải ảnh từ dịch vụ online nào** (không SteamGridDB
 Cách người dùng thêm ảnh (menu của tile → **Change Artwork**):
 - **Choose an image file**: hộp thoại Windows chọn ảnh (jpg, png, webp, bmp, tga).
 - **Kéo thả ảnh** vào cửa sổ khi đang chọn một game → đặt làm ảnh bìa.
-- **Open artwork folder** + **Reload artwork**: tự chép `cover.jpg` vào thư mục `art/` rồi nạp lại, không cần khởi động lại launcher.
+- **Open artwork folder** + **Reload artwork**: tự chép `cover.jpg` vào thư mục `art/` rồi nạp lại, không cần khởi động lại launcher. Reload cũng kiểm tra kích thước.
 - **Use default artwork**: xóa ảnh, quay về dải màu tự sinh.
 
-Ảnh chọn / kéo thả được `Artwork.set_cover_from_file()` xử lý trong luồng phụ: thu nhỏ về tối đa 1920×1080, ảnh có vùng trong suốt được đặt lên nền đen, rồi **luôn lưu thành `cover.jpg`** (chất lượng 90%, ghi file tạm rồi mới thay ảnh cũ). Nhờ vậy ảnh nào cũng nạp nhanh như nhau. Ảnh rộng dưới 1280 px vẫn nhận nhưng báo có thể bị mờ. Xong thì `Artwork` phát `cover_changed(id, message)` (Home dựng lại hàng tile, vẽ lại ảnh nền, hiện toast) hoặc `cover_failed(id, message)`.
+**Ảnh bìa bắt buộc đúng 1920×1080.** Ảnh khác kích thước bị từ chối khi import / Reload (toast "Use a 1920 × 1080 image (this one is W × H)"), và bị bỏ qua khi nạp (game hiện dải màu như chưa có ảnh). Launcher không tự cắt hay phóng ảnh.
+
+Ảnh chọn / kéo thả được `Artwork.set_cover_from_file()` xử lý trong luồng phụ: kiểm tra kích thước, ảnh có vùng trong suốt được đặt lên nền đen, rồi **luôn lưu thành `cover.jpg`** (chất lượng 90%, ghi file tạm rồi mới thay ảnh cũ). Nhờ vậy ảnh nào cũng nạp nhanh như nhau. Xong thì `Artwork` phát `cover_changed(id, message)` (Home dựng lại hàng tile, vẽ lại ảnh nền, hiện toast) hoặc `cover_failed(id, message)`.
 
 ## 9. Lộ trình phát triển
 
@@ -323,7 +341,12 @@ Cách người dùng thêm ảnh (menu của tile → **Change Artwork**):
   - [x] **2b** — Gợi ý shortcut `.lnk` + quét `scan_folders` (thêm game bằng gamepad).
 - [x] **Giai đoạn 3** — `DiscWatcher` + luồng "Cài từ đĩa": chờ đĩa, mở khay, mở Explorer / setup, chờ cài, gợi ý shortcut mới.
 - [x] **Giai đoạn 4** — Quản lý ảnh từ máy: Change Artwork (chọn file, mở thư mục, nạp lại, ảnh mặc định) + kéo thả ảnh, đổi ảnh không cần khởi động lại. Không dùng dịch vụ ảnh online.
-- [ ] **Giai đoạn 5** — Boot screen, menu cài đặt, `home_combo`, khởi động cùng Windows, export ra `.exe`.
+- [x] **Giai đoạn 5** — Boot screen, menu cài đặt, `home_combo`, khởi động cùng Windows, export ra `.exe`.
+  - [x] Boot screen (`scenes/boot`): logo + âm thanh trên nền sóng chuyển động (shader tự viết `assets/shaders/waves.gdshader`, tham số `wave_y` = độ cao sóng; không mô phỏng nền sóng của console có bản quyền), nạp sẵn Home trong luồng phụ, A / Enter / click để bỏ qua.
+  - [x] Tab Settings đầy đủ: Display, Start with Windows, Exit.
+  - [x] `home_combo` + `GameOverlay` (Resume Game / Close Game).
+  - [x] Khởi động cùng Windows (`AutoStart`).
+  - [x] Export ra `.exe`: preset `Windows Desktop` (`launcher/export_presets.cfg`) xuất một file duy nhất `export/RetroDisc.exe` (đã nhúng dữ liệu, có icon, tên sản phẩm và phiên bản lấy từ `config/version`). Cần export template 4.7.2 (chỉ Windows x86_64).
 
 Làm **lần lượt từng giai đoạn**. Cuối mỗi giai đoạn, cập nhật checkbox ở trên.
 
@@ -350,6 +373,9 @@ godot --editor --path launcher
 
 # Chạy launcher không qua editor
 godot --path launcher
+
+# Xuất ra export/RetroDisc.exe (cần cài export template: Editor → Manage Export Templates)
+godot --headless --path launcher --export-release "Windows Desktop" ../export/RetroDisc.exe
 
 # Format + lint GDScript
 gdformat launcher/scripts launcher/scenes

@@ -4,7 +4,7 @@
 #   HeroBack/HeroFront : ảnh bìa 1920×1080 của game đang chọn, phủ toàn màn hình
 #                        (2 lớp chồng nhau để crossfade)
 #   TopBar             : tên launcher + 2 tab (Library / Settings) + đĩa + đồng hồ
-#   InfoBox            : dòng phụ, tên game rất to, chip, "Played…", nút Play / Options / ★
+#   InfoBox            : tên game rất to, "Played…", nút Play / Options / ★
 #   GameRow/Track      : hàng tile 16:9 ở cuối màn hình, tile đang chọn luôn nằm bên trái
 #   PromptBar          : gợi ý nút ở đáy màn hình, CounterLabel: "3 / 12"
 #   SettingsPanel      : nội dung tab Settings (thay cho InfoBox + GameRow khi ở tab này)
@@ -12,7 +12,7 @@
 #
 # Thứ tự tile ở tab Library: [+] Add a Game → game Favorite (ghim, có ★) → game khác theo Recent
 # (xem Library.get_home_games). Game Favorite đổi vị trí được bằng kéo thả chuột,
-# hoặc Options → Move in Favorites rồi ←/→ (chế độ Move, dùng được với tay cầm).
+# hoặc Options → Sort rồi ←/→ (chế độ Move, dùng được với tay cầm).
 #
 # Có 2 "vùng điều khiển" (zone) ở tab Library:
 #   ROW     : chọn tự do: trái/phải (hoặc rê chuột) để chọn game.
@@ -43,7 +43,7 @@ const TILE_GAP: float = 22.0
 const ROW_LEFT: float = 96.0  # tile đang chọn luôn nằm ở vị trí này
 
 const SLIDE_TIME: float = 0.3
-const HERO_FADE_TIME: float = 0.45
+const HERO_FADE_TIME: float = 0.2  # giây crossfade ảnh nền khi đổi card
 const REPEAT_DELAY: float = 0.35
 const REPEAT_RATE: float = 0.09
 
@@ -53,6 +53,10 @@ const TABS: Array[Dictionary] = [
 ]
 const ACCENT_COLORS: Array = [Color("#3dd6f5"), Color("#06202b")]
 const NEUTRAL_COLORS: Array = [Color("#3a4a63"), Color("#0b0f17")]
+# Nền khi chọn ô Add a Game: cùng màu nền tối của màn hình Boot (scenes/boot/boot.tscn),
+# kèm nền sóng (WaveBackground, shader assets/shaders/waves.gdshader) và logo + chữ RetroDisc
+# (AddHero), giống màn hình Boot.
+const INTRO_COLORS: Array = [Color(0.043, 0.059, 0.09), Color(0.043, 0.059, 0.09)]
 
 var _tab_index: int = 0
 var _zone: Zone = Zone.ROW
@@ -69,18 +73,18 @@ var _held_dir: Vector2i = Vector2i.ZERO
 var _repeat_timer: float = 0.0
 var _row_tween: Tween
 var _hero_tween: Tween
+var _add_hero_tween: Tween
 # Bỏ qua input tới hết khung hình này (tránh một lần bấm bị xử lý 2 lần khi vừa đóng dialog).
 var _ignore_input_until_frame: int = -1
 
 @onready var _hero_back: TextureRect = $HeroBack
 @onready var _hero_front: TextureRect = $HeroFront
+@onready var _add_hero: VBoxContainer = $AddHero
+@onready var _wave_background: ColorRect = $WaveBackground
 @onready var _tab_buttons: Array[Button] = [$TopBar/Tabs/LibraryTab, $TopBar/Tabs/SettingsTab]
 @onready var _clock_label: Label = $TopBar/ClockLabel
 @onready var _disc_label: Label = $TopBar/DiscLabel
-@onready var _meta_label: Label = $InfoBox/MetaLabel
 @onready var _title_label: Label = $InfoBox/TitleLabel
-@onready
-var _chips: Array[Label] = [$InfoBox/Chips/Chip1, $InfoBox/Chips/Chip2, $InfoBox/Chips/Chip3]
 @onready var _played_label: Label = $InfoBox/PlayedLabel
 @onready var _play_button: Button = $InfoBox/Actions/PlayButton
 @onready var _options_button: Button = $InfoBox/Actions/OptionsButton
@@ -97,6 +101,7 @@ var _chips: Array[Label] = [$InfoBox/Chips/Chip1, $InfoBox/Chips/Chip2, $InfoBox
 @onready var _toast: Toast = $Toast
 @onready var _add_dialog: AddGameDialog = $AddGameDialog
 @onready var _options_dialog: GameOptionsDialog = $GameOptionsDialog
+@onready var _game_overlay: GameOverlay = $GameOverlay
 @onready var _clock_timer: Timer = $ClockTimer
 
 
@@ -120,13 +125,14 @@ func _ready() -> void:
 	)
 	GameRunner.game_exited.connect(_on_game_exited)
 	GameRunner.launch_failed.connect(_on_launch_failed)
+	GameRunner.home_requested.connect(_on_home_requested)
+	_game_overlay.closed.connect(_on_dialog_closed)
 	DiscWatcher.disc_inserted.connect(_on_disc_inserted)
 	DiscWatcher.disc_removed.connect(func(_drive: String) -> void: _update_disc_indicator())
 	DiscWatcher.drives_changed.connect(_update_disc_indicator)
 	_add_dialog.game_added.connect(_on_game_added)
 	_add_dialog.closed.connect(_on_dialog_closed)
 	_options_dialog.closed.connect(_on_dialog_closed)
-	_options_dialog.play_requested.connect(_launch_game)
 	_options_dialog.move_requested.connect(_start_move)
 	_settings_panel.message_requested.connect(func(text: String) -> void: _toast.show_message(text))
 	_options_dialog.game_renamed.connect(
@@ -140,7 +146,7 @@ func _ready() -> void:
 
 	_update_clock()
 	_update_tab_visuals()
-	_rebuild("", 1)  # mở launcher: chọn sẵn game đầu tiên (ngay sau ô Add a Game)
+	_rebuild("", 0)  # mở launcher: chọn sẵn ô Add a Game (đầu hàng)
 
 	# Báo lỗi đọc file cấu hình (nếu có) thay vì im lặng.
 	for error: String in [Settings.last_error, Library.last_error]:
@@ -460,7 +466,7 @@ func _favorite_ids() -> Array[String]:
 	return ids
 
 
-# Vào chế độ Move cho một game Favorite (từ Options → Move in Favorites).
+# Vào chế độ Move cho một game Favorite (từ Options → Sort).
 func _start_move(game_id: String) -> void:
 	for i in _items.size():
 		if _items[i]["id"] == game_id and _items[i].get("favorite", false):
@@ -543,6 +549,7 @@ func _refresh(animate: bool) -> void:
 	_layout_row(animate)
 	_update_info()
 	_update_hero(animate)
+	_update_add_hero(animate)
 	_update_prompts()
 	# Chờ Godot xếp lại vị trí các nút (vì chữ trên nút có thể vừa đổi) rồi mới đặt vòng sáng.
 	_update_action_highlight.call_deferred()
@@ -588,20 +595,7 @@ func _update_info() -> void:
 
 	if kind == "game":
 		var game: Dictionary = Library.find_game(item["id"])
-		var launch_info: Dictionary = game.get("launch", {})
-		var target: String = str(launch_info.get("target", ""))
-		var source: String = target.get_file().to_upper()
-		var added: String = str(game.get("added_at", "")).get_slice("T", 0)
-		_meta_label.text = "%s   ·   ADDED %s" % [source, added]
 		_title_label.text = game["title"]
-		var plays: int = int(game.get("play_count", 0))
-		_set_chips(
-			[
-				"EXE",
-				("%d PLAY" % plays if plays == 1 else "%d PLAYS" % plays) if plays > 0 else "",
-				"FAVORITE" if game.get("favorite", false) else "",
-			]
-		)
 		var played: String = _last_played_text(game.get("last_played"))
 		var play_time: int = int(game.get("play_time", 0))
 		if play_time > 0:
@@ -609,10 +603,9 @@ func _update_info() -> void:
 		_played_label.text = played
 		_favorite_button.text = "★" if game.get("favorite", false) else "☆"
 	else:
-		_meta_label.text = "LIBRARY"
-		_title_label.text = "Add a Game"
-		_set_chips([])
-		_played_label.text = "Find installed games, choose an .exe file or install from disc"
+		# Ô Add a Game: không hiện chữ (tên đã có trên tile và trong gợi ý nút).
+		_title_label.text = ""
+		_played_label.text = ""
 
 	var actions: Array[Button] = _visible_actions()
 	_play_button.visible = actions.has(_play_button)
@@ -626,13 +619,6 @@ func _update_info() -> void:
 			game_count += 1
 	# Ô Add a Game ở vị trí 0, nên game thứ nhất có _index = 1.
 	_counter_label.text = "%d / %d" % [_index, game_count] if kind == "game" else ""
-
-
-func _set_chips(texts: Array) -> void:
-	for i in _chips.size():
-		var text: String = texts[i] if i < texts.size() else ""
-		_chips[i].text = text
-		_chips[i].visible = text != ""
 
 
 # Các nút đang hiện ở vùng ACTIONS, theo loại tile đang chọn.
@@ -654,11 +640,40 @@ func _update_action_highlight() -> void:
 	_action_highlight.size = button.size + Vector2(14, 14)
 
 
+# Nền sóng + logo + chữ RetroDisc: hiện mờ dần khi chọn ô Add a Game (ở tab Library),
+# ẩn khi chọn game khác. Ẩn hẳn (visible = false) khi không dùng để card đồ họa khỏi vẽ sóng.
+func _update_add_hero(animate: bool) -> void:
+	var show: bool = not _is_settings_tab() and _current_item().get("kind") == "add"
+	var target_alpha: float = 1.0 if show else 0.0
+	if is_equal_approx(_add_hero.modulate.a, target_alpha):
+		return
+	if _add_hero_tween:
+		_add_hero_tween.kill()
+	if show:
+		_wave_background.visible = true
+	if not animate:
+		_set_add_hero_alpha(target_alpha)
+		return
+	_add_hero_tween = create_tween().set_trans(Tween.TRANS_SINE)
+	# tween_method gọi hàm _set_add_hero_alpha với giá trị chạy dần từ alpha hiện tại tới đích.
+	_add_hero_tween.tween_method(
+		_set_add_hero_alpha, _add_hero.modulate.a, target_alpha, HERO_FADE_TIME
+	)
+
+
+func _set_add_hero_alpha(alpha: float) -> void:
+	_add_hero.modulate.a = alpha
+	_wave_background.modulate.a = alpha
+	_wave_background.visible = alpha > 0.0
+
+
 # Ảnh nền: bản lớn của ảnh bìa > bản nhỏ (tạm, trong lúc chờ bản lớn) > dải màu tự sinh.
 func _update_hero(animate: bool) -> void:
 	var item: Dictionary = _current_item()
 	if _is_settings_tab():
 		item = {"id": "_settings", "colors": NEUTRAL_COLORS}  # nền dải màu trung tính
+	elif item.get("kind") == "add":
+		item = {"id": "_add", "colors": INTRO_COLORS}  # tile vẫn xanh, chỉ đổi nền
 	var id: String = item.get("id", "_empty")
 	var texture: Texture2D = null
 	var key: String = id + "/fallback"
@@ -839,6 +854,12 @@ func _on_disc_inserted(drive: String, label: String) -> void:
 func _on_game_exited(_game_id: String) -> void:
 	# Bỏ qua phím còn đọng lại từ lúc chơi game (ví dụ nút A vừa bấm để thoát game).
 	_ignore_input_until_frame = Engine.get_process_frames() + 10
+
+
+# Người dùng giữ Select + Start khi đang chơi: launcher đã hiện lại, hỏi Resume / Close.
+func _on_home_requested(game_id: String) -> void:
+	var game: Dictionary = Library.find_game(game_id)
+	_game_overlay.open(str(game.get("title", "The game")))
 
 
 func _on_launch_failed(_game_id: String, message: String) -> void:

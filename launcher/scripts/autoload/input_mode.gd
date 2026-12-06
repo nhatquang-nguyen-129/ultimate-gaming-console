@@ -44,6 +44,7 @@ const KEYBOARD_GLYPHS: Dictionary = {
 	"tab_prev": ["key", "Q"],
 	"tab_next": ["key", "E"],
 	"eject": ["key", "T"],
+	"kb_done": ["key", "Enter"],
 	"ui_left": ["key", "left"],
 	"ui_right": ["key", "right"],
 }
@@ -55,6 +56,7 @@ const XBOX_GLYPHS: Dictionary = {
 	"tab_prev": ["pill", "LB"],
 	"tab_next": ["pill", "RB"],
 	"eject": ["pill", "View"],
+	"kb_done": ["pill", "Menu"],
 	"ui_left": ["round", "left"],
 	"ui_right": ["round", "right"],
 }
@@ -66,6 +68,7 @@ const PLAYSTATION_GLYPHS: Dictionary = {
 	"tab_prev": ["pill", "L1"],
 	"tab_next": ["pill", "R1"],
 	"eject": ["pill", "Share"],
+	"kb_done": ["pill", "Options"],
 	"ui_left": ["round", "left"],
 	"ui_right": ["round", "right"],
 }
@@ -181,16 +184,22 @@ func _update_pad_style(device: int) -> bool:
 # Vì sao đăng ký bằng code thay vì Project Settings → Input Map?
 # Trong project.godot mỗi phím được lưu thành một dòng "Object(InputEventKey, ...)" rất dài,
 # khó đọc và khó review. Viết bằng code thì nhìn một chỗ là thấy hết bảng phím (CLAUDE.md mục 7.3).
-# Các action ui_* có sẵn của Godot đã gán mũi tên, D-pad, cần trái, Enter/Space, Esc, nút A/B;
+# Các action ui_* có sẵn của Godot đã gán mũi tên, D-pad, cần trái, Enter/Space, Esc;
 # ở đây chỉ BỔ SUNG thêm.
+# LƯU Ý: từ Godot 4.7, ui_accept / ui_cancel có sẵn KHÔNG còn gán nút A / B của tay cầm
+# (chỉ còn Enter/Space và Esc), nên phải tự thêm, nếu không A / B không bấm được ở mọi màn hình.
 func _register_actions() -> void:
 	# WASD cho di chuyển
 	_add_key("ui_left", KEY_A)
 	_add_key("ui_right", KEY_D)
 	_add_key("ui_up", KEY_W)
 	_add_key("ui_down", KEY_S)
-	# Quay lại: thêm Backspace và nút Back (nút bên hông) của chuột
-	_add_key("ui_cancel", KEY_BACKSPACE)
+	# Chọn / xác nhận: nút A (Cross trên tay PlayStation)
+	_add_joy_button("ui_accept", JOY_BUTTON_A)
+	# Quay lại: nút B (Circle) và nút Back (nút bên hông) của chuột.
+	# KHÔNG gán Backspace: từ Godot 4.4, ô nhập chữ (LineEdit) gặp ui_cancel thì thoát chế độ gõ
+	# thay vì xóa chữ, nên Backspace trong ô Rename sẽ đóng luôn trang Rename.
+	_add_joy_button("ui_cancel", JOY_BUTTON_B)
 	_add_mouse_button("ui_cancel", MOUSE_BUTTON_XBUTTON1)
 
 	# Menu tùy chọn của game: phím M, nút X (Square trên tay PlayStation)
@@ -201,7 +210,7 @@ func _register_actions() -> void:
 	_add_key("favorite", KEY_F)
 	_add_joy_button("favorite", JOY_BUTTON_Y)
 
-	# Chuyển tab Library / Recent / Favorites: phím Q / E, nút LB / RB
+	# Chuyển tab Library / Settings: phím Q / E, nút LB / RB
 	_add_key("tab_prev", KEY_Q)
 	_add_joy_button("tab_prev", JOY_BUTTON_LEFT_SHOULDER)
 	_add_key("tab_next", KEY_E)
@@ -210,6 +219,10 @@ func _register_actions() -> void:
 	# Mở khay đĩa: phím T (Tray), nút View/Select (dùng từ Giai đoạn 3)
 	_add_key("eject", KEY_T)
 	_add_joy_button("eject", JOY_BUTTON_BACK)
+
+	# Xong trên bàn phím ảo: nút Start (Menu trên tay Xbox, Options trên tay PlayStation).
+	# Không gán phím bàn phím: dùng bàn phím thật thì gõ thẳng vào ô, bàn phím ảo tự đóng.
+	_add_joy_button("kb_done", JOY_BUTTON_START)
 
 
 func _ensure_action(action: String) -> void:
@@ -235,4 +248,6 @@ func _add_joy_button(action: String, button: JoyButton) -> void:
 	_ensure_action(action)
 	var event := InputEventJoypadButton.new()
 	event.button_index = button
+	if InputMap.action_has_event(action, event):
+		return  # bản Godot khác có thể đã gán sẵn: không gán trùng
 	InputMap.action_add_event(action, event)

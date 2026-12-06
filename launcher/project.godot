@@ -11,11 +11,14 @@ config_version=5
 [application]
 
 config/name="RetroDisc Console"
-config/version="1.8.0"
-run/main_scene="res://scenes/home/home.tscn"
+config/version="1.9.0"
+run/main_scene="res://scenes/boot/boot.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="RetroDisc"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.043, 0.059, 0.09, 1)
+boot_splash/show_image=false
+config/icon="res://assets/images/icon.svg"
 
 [autoload]
 
@@ -25,6 +28,7 @@ Artwork="*res://scripts/autoload/artwork.gd"
 GameRunner="*res://scripts/autoload/game_runner.gd"
 GameFinder="*res://scripts/autoload/game_finder.gd"
 DiscWatcher="*res://scripts/autoload/disc_watcher.gd"
+AutoStart="*res://scripts/autoload/auto_start.gd"
 InputMode="*res://scripts/autoload/input_mode.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
 
@@ -36,6 +40,10 @@ window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[editor]
+
+export/convert_text_resources_to_binary=false
 
 [gui]
 

@@ -4,7 +4,7 @@
 # user:// chính là %APPDATA%\RetroDisc\ (ví dụ C:\Users\<tên>\AppData\Roaming\RetroDisc\).
 # Lần chạy đầu sẽ tự tạo file với giá trị mặc định để bạn dễ tìm và sửa.
 #
-# Cách dùng: Settings.library_dir(), Settings.sfx_volume()
+# Cách dùng: Settings.library_dir(), Settings.sfx_volume(), Settings.set_fullscreen(true)
 extends Node
 
 signal settings_changed
@@ -19,6 +19,7 @@ const DEFAULTS: Dictionary = {
 	"disc_drives": [],  # rỗng = tự phát hiện ổ đĩa quang (Giai đoạn 3)
 	"scan_folders": [],  # thư mục để quét tìm game (Giai đoạn 2b)
 	"audio": {"music": 0.6, "sfx": 0.8},
+	"fullscreen": true,  # false = cửa sổ thường (tiện khi đang phát triển)
 }
 
 # Toàn bộ cài đặt hiện tại (đã gộp mặc định + file).
@@ -29,6 +30,8 @@ var last_error: String = ""
 
 func _ready() -> void:
 	load_settings()
+	# call_deferred: đợi cửa sổ chính sẵn sàng (cuối frame đầu tiên) rồi mới đổi chế độ hiển thị.
+	apply_window_mode.call_deferred()
 
 
 func load_settings() -> void:
@@ -61,6 +64,26 @@ func library_dir() -> String:
 		path = DEFAULT_LIBRARY_PATH
 	# globalize_path đổi "user://..." thành đường dẫn thật trên ổ cứng.
 	return ProjectSettings.globalize_path(path).replace("\\", "/")
+
+
+func is_fullscreen() -> bool:
+	return bool(data.get("fullscreen", true))
+
+
+# Bật / tắt toàn màn hình, áp dụng ngay và lưu vào settings.json.
+func set_fullscreen(enabled: bool) -> void:
+	data["fullscreen"] = enabled
+	apply_window_mode()
+	save_settings()
+
+
+# MODE_FULLSCREEN của Godot là toàn màn hình kiểu "borderless": chuyển qua lại với game
+# nhanh hơn chế độ độc quyền (MODE_EXCLUSIVE_FULLSCREEN).
+func apply_window_mode() -> void:
+	var window: Window = get_window()
+	if window.mode == Window.MODE_MINIMIZED:
+		return  # đang chơi game (launcher thu nhỏ): GameRunner sẽ khôi phục sau
+	window.mode = Window.MODE_FULLSCREEN if is_fullscreen() else Window.MODE_WINDOWED
 
 
 func sfx_volume() -> float:

@@ -14,6 +14,7 @@ const SOUNDS: Dictionary = {
 	"select": preload("res://assets/sounds/ui_select.wav"),
 	"back": preload("res://assets/sounds/ui_back.wav"),
 	"notify": preload("res://assets/sounds/ui_notify.wav"),
+	"boot": preload("res://assets/sounds/ui_boot.wav"),
 }
 
 # Âm lượng 0..1, đọc từ settings.json (audio.sfx).

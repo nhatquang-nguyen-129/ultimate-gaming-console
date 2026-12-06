@@ -7,7 +7,7 @@
 layout_mode = 3
 anchors_preset = 0
 offset_right = 760.0
-offset_bottom = 560.0
+offset_bottom = 760.0
 mouse_filter = 2
 script = ExtResource("1_panel")
 
@@ -32,6 +32,16 @@ layout_mode = 2
 text = "Sound effects:   80%"
 alignment = 0
 
+[node name="DisplayButton" type="Button" parent="VBox"]
+layout_mode = 2
+text = "Display:   Full screen"
+alignment = 0
+
+[node name="StartupButton" type="Button" parent="VBox"]
+layout_mode = 2
+text = "Start with Windows:   Off"
+alignment = 0
+
 [node name="ResetFavoritesButton" type="Button" parent="VBox"]
 layout_mode = 2
 text = "Sort Favorites by recent play"
@@ -40,6 +50,11 @@ alignment = 0
 [node name="OpenDataButton" type="Button" parent="VBox"]
 layout_mode = 2
 text = "Open launcher data folder"
+alignment = 0
+
+[node name="ExitButton" type="Button" parent="VBox"]
+layout_mode = 2
+text = "Exit RetroDisc"
 alignment = 0
 
 [node name="VersionLabel" type="Label" parent="VBox"]

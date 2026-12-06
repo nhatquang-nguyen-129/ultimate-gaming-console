@@ -74,11 +74,6 @@ autowrap_mode = 1
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="PlayButton" type="Button" parent="Center/Panel/VBox/MenuPage"]
-layout_mode = 2
-text = "Play"
-alignment = 0
-
 [node name="RenameButton" type="Button" parent="Center/Panel/VBox/MenuPage"]
 layout_mode = 2
 text = "Rename"
@@ -87,7 +82,7 @@ alignment = 0
 [node name="MoveButton" type="Button" parent="Center/Panel/VBox/MenuPage"]
 visible = false
 layout_mode = 2
-text = "Move in Favorites"
+text = "Sort"
 alignment = 0
 
 [node name="ArtworkButton" type="Button" parent="Center/Panel/VBox/MenuPage"]
@@ -138,14 +133,6 @@ visible = false
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="ArtInfo" type="Label" parent="Center/Panel/VBox/ArtPage"]
-custom_minimum_size = Vector2(760, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.7, 0.73, 0.8, 1)
-theme_override_font_sizes/font_size = 18
-text = "Use a 16:9 image, ideally 1920×1080. It is shown on the tile and as the background. You can also drag an image onto the launcher window."
-autowrap_mode = 3
-
 [node name="ChooseImageButton" type="Button" parent="Center/Panel/VBox/ArtPage"]
 layout_mode = 2
 text = "Choose an image file"
@@ -188,7 +175,7 @@ custom_minimum_size = Vector2(760, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.73, 0.8, 1)
 theme_override_font_sizes/font_size = 18
-text = "Your game files will not be deleted. You can add the game again at any time."
+text = "Game files stay on your PC."
 autowrap_mode = 3
 
 [node name="Buttons" type="HBoxContainer" parent="Center/Panel/VBox/RemovePage"]

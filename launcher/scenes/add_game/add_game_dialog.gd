@@ -49,7 +49,6 @@ var _install_since: int = 0  # mốc unix (UTC) bắt đầu chờ cài, để l
 @onready var _exe_button: Button = $Center/Panel/VBox/ChoicePage/ExeButton
 @onready var _disc_button: Button = $Center/Panel/VBox/ChoicePage/DiscButton
 @onready var _cancel_button: Button = $Center/Panel/VBox/ChoicePage/CancelButton
-@onready var _hint_label: Label = $Center/Panel/VBox/ChoicePage/HintLabel
 @onready var _found_page: VBoxContainer = $Center/Panel/VBox/FoundPage
 @onready var _status_label: Label = $Center/Panel/VBox/FoundPage/StatusLabel
 @onready var _result_list: VBoxContainer = $Center/Panel/VBox/FoundPage/Scroll/ResultList
@@ -134,7 +133,6 @@ func _show_page(page: Page) -> void:
 
 func _show_choice(focus_button: Button) -> void:
 	_heading.text = "Add Game"
-	_hint_label.text = "Tip: you can also drag an .exe file onto the launcher window."
 	_show_page(Page.CHOICE)
 	focus_button.grab_focus()  # đặt focus để dùng được bằng bàn phím / gamepad ngay
 
@@ -313,34 +311,21 @@ func _show_disc_step(step: DiscStep) -> void:
 			if not DiscWatcher.is_ready:
 				_disc_detail.text = "Looking for disc drives…"
 			elif DiscWatcher.drives.is_empty():
-				_disc_detail.text = (
-					"No disc drive was found. You can also use a disc image: "
-					+ "right-click an .iso file and choose Mount."
-				)
+				_disc_detail.text = "No disc drive found"
 			else:
-				_disc_detail.text = (
-					"Waiting for a disc in drive %s…" % ", ".join(DiscWatcher.drives)
-				)
+				_disc_detail.text = "Drive %s" % ", ".join(DiscWatcher.drives)
 			_focus_first([_tray_button, _disc_cancel_button])
 		DiscStep.READY:
 			var label: String = DiscWatcher.disc_label(_disc_drive)
 			_disc_status.text = "Disc detected: %s" % (label if label != "" else _disc_drive)
 			if setup != "":
-				_disc_detail.text = (
-					"Drive %s   •   Installer found: %s" % [_disc_drive, setup.get_file()]
-				)
+				_disc_detail.text = "Drive %s   •   %s" % [_disc_drive, setup.get_file()]
 			else:
-				_disc_detail.text = (
-					"Drive %s   •   No installer was found. " % _disc_drive
-					+ "Open the disc and start the installer yourself."
-				)
+				_disc_detail.text = "Drive %s   •   No installer found" % _disc_drive
 			_focus_first([_run_setup_button, _open_disc_button])
 		DiscStep.INSTALLING:
 			_disc_status.text = "Waiting for installation…"
-			_disc_detail.text = (
-				"Install the game with its own installer. When it has finished, "
-				+ "come back here and choose Done Installing."
-			)
+			_disc_detail.text = "Finish the installer, then choose Done Installing"
 			_focus_first([_done_button])
 
 
@@ -356,12 +341,12 @@ func _on_run_setup_pressed() -> void:
 	var setup: String = DiscWatcher.setup_path(_disc_drive)
 	if setup == "" or not FileAccess.file_exists(setup):
 		Sfx.play("back")
-		_disc_detail.text = "The installer could not be found on the disc."
+		_disc_detail.text = "No installer found on the disc"
 		return
 	Sfx.play("select")
 	# shell_open đi qua Windows Shell nên bộ cài cần quyền Admin vẫn hiện được hộp thoại UAC.
 	if OS.shell_open(setup) != OK:
-		_disc_detail.text = "Could not start the installer. Try Open Disc instead."
+		_disc_detail.text = "Could not start the installer"
 		return
 	_start_waiting_for_install()
 

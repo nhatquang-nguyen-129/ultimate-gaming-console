@@ -9,6 +9,10 @@
 [ext_resource type="Script" path="res://scenes/components/button_glyph.gd" id="7_glyph"]
 [ext_resource type="Script" path="res://scenes/components/prompt_bar.gd" id="8_prompts"]
 [ext_resource type="PackedScene" path="res://scenes/settings/settings_panel.tscn" id="9_settings"]
+[ext_resource type="PackedScene" path="res://scenes/home/game_overlay.tscn" id="10_overlay"]
+[ext_resource type="PackedScene" path="res://scenes/components/virtual_keyboard.tscn" id="11_keyboard"]
+[ext_resource type="Texture2D" path="res://assets/images/logo.svg" id="12_icon"]
+[ext_resource type="Shader" path="res://assets/shaders/waves.gdshader" id="13_waves"]
 
 [sub_resource type="Gradient" id="Gradient_left"]
 offsets = PackedFloat32Array(0, 0.35, 0.7)
@@ -28,26 +32,6 @@ gradient = SubResource("Gradient_vertical")
 width = 4
 height = 256
 fill_to = Vector2(0, 1)
-
-[sub_resource type="FontVariation" id="FontVariation_meta"]
-base_font = ExtResource("3_semibold")
-spacing_glyph = 3
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_chip"]
-draw_center = false
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 1, 1, 0.35)
-corner_radius_top_left = 16
-corner_radius_top_right = 16
-corner_radius_bottom_right = 16
-corner_radius_bottom_left = 16
-content_margin_left = 14.0
-content_margin_top = 4.0
-content_margin_right = 14.0
-content_margin_bottom = 4.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_play"]
 bg_color = Color(1, 1, 1, 1)
@@ -124,6 +108,9 @@ content_margin_right = 6.0
 content_margin_bottom = 10.0
 bg_color = Color(0, 0, 0, 0)
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_waves"]
+shader = ExtResource("13_waves")
+
 [node name="Home" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -166,6 +153,18 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 6
 
+[node name="WaveBackground" type="ColorRect" parent="."]
+visible = false
+modulate = Color(1, 1, 1, 0)
+material = SubResource("ShaderMaterial_waves")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
 [node name="ShadeLeft" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -187,6 +186,37 @@ grow_vertical = 2
 mouse_filter = 2
 texture = SubResource("GradientTexture2D_vertical")
 expand_mode = 1
+
+[node name="AddHero" type="VBoxContainer" parent="."]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -300.0
+offset_top = 230.0
+offset_right = 300.0
+offset_bottom = 640.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="Logo" type="TextureRect" parent="AddHero"]
+custom_minimum_size = Vector2(220, 220)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+texture = ExtResource("12_icon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Wordmark" type="Label" parent="AddHero"]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("2_bold")
+theme_override_font_sizes/font_size = 72
+text = "RetroDisc"
+horizontal_alignment = 1
 
 [node name="TopBar" type="HBoxContainer" parent="."]
 layout_mode = 1
@@ -311,14 +341,6 @@ mouse_filter = 2
 theme_override_constants/separation = 14
 alignment = 2
 
-[node name="MetaLabel" type="Label" parent="InfoBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.88, 0.9, 0.93, 0.85)
-theme_override_fonts/font = SubResource("FontVariation_meta")
-theme_override_font_sizes/font_size = 19
-text = "META"
-text_overrun_behavior = 3
-
 [node name="TitleLabel" type="Label" parent="InfoBox"]
 layout_mode = 2
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.45)
@@ -328,28 +350,6 @@ theme_override_fonts/font = ExtResource("2_bold")
 theme_override_font_sizes/font_size = 92
 text = "Title"
 text_overrun_behavior = 3
-
-[node name="Chips" type="HBoxContainer" parent="InfoBox"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Chip1" type="Label" parent="InfoBox/Chips"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-theme_override_styles/normal = SubResource("StyleBoxFlat_chip")
-text = "EXE"
-
-[node name="Chip2" type="Label" parent="InfoBox/Chips"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-theme_override_styles/normal = SubResource("StyleBoxFlat_chip")
-text = "0 PLAYS"
-
-[node name="Chip3" type="Label" parent="InfoBox/Chips"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-theme_override_styles/normal = SubResource("StyleBoxFlat_chip")
-text = "FAVORITE"
 
 [node name="PlayedLabel" type="Label" parent="InfoBox"]
 layout_mode = 2
@@ -462,9 +462,9 @@ vertical_alignment = 1
 [node name="SettingsPanel" parent="." instance=ExtResource("9_settings")]
 visible = false
 offset_left = 96.0
-offset_top = 220.0
+offset_top = 190.0
 offset_right = 856.0
-offset_bottom = 780.0
+offset_bottom = 990.0
 
 [node name="AddGameDialog" parent="." instance=ExtResource("5_add_game")]
 visible = false
@@ -472,6 +472,12 @@ layout_mode = 1
 
 [node name="GameOptionsDialog" parent="." instance=ExtResource("6_options")]
 visible = false
+layout_mode = 1
+
+[node name="GameOverlay" parent="." instance=ExtResource("10_overlay")]
+layout_mode = 1
+
+[node name="VirtualKeyboard" parent="." instance=ExtResource("11_keyboard")]
 layout_mode = 1
 
 [node name="Toast" parent="." instance=ExtResource("4_toast")]

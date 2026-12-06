@@ -23,6 +23,23 @@ godot --path launcher
 
 Hoặc mở Godot → **Import** → chọn file `launcher/project.godot` → bấm **Run** (F5).
 
+## Xuất ra file .exe
+
+1. Cài export template **một lần**: mở project trong Godot → menu **Editor → Manage Export Templates…** → **Download and Install** (đúng bản 4.7.2).
+2. Xuất bản build:
+   ```powershell
+   godot --headless --path launcher --export-release "Windows Desktop" ../export/RetroDisc.exe
+   ```
+   Hoặc trong editor: **Project → Export… → Windows Desktop → Export Project**.
+3. Kết quả là một file duy nhất `export/RetroDisc.exe` (dữ liệu đã nhúng sẵn). Thư mục `export/` không được commit.
+
+Muốn bật máy là vào thẳng launcher: chạy `RetroDisc.exe`, vào tab **Settings → Start with Windows: On**.
+
+## Điều khiển nhanh
+
+- Đang chơi game mà game treo hoặc muốn quay về launcher: **giữ Select + Start** trên tay cầm khoảng 1 giây → chọn **Resume Game** hoặc **Close Game**.
+- Thoát launcher: **Settings → Exit RetroDisc** (bấm 2 lần).
+
 ## Cấu trúc
 
 ```

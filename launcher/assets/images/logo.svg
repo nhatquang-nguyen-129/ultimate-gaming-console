@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Logo RetroDisc không có nền (dùng trên màn hình Boot và Home): vòng đĩa + tay cầm. Tự vẽ. -->
+  <circle cx="128" cy="128" r="110" fill="#06202b" stroke="#3dd6f5" stroke-width="14"/>
+  <g transform="translate(128 128) scale(0.8) translate(-128 -143)">
+    <path d="M84 100 H172 C194 100 206 116 210 138 L216 168 C219 184 206 194 194 186 L176 170 H80 L62 186 C50 194 37 184 40 168 L46 138 C50 116 62 100 84 100 Z" fill="#ffffff"/>
+    <rect x="86" y="120" width="14" height="40" rx="3" fill="#06202b"/>
+    <rect x="73" y="133" width="40" height="14" rx="3" fill="#06202b"/>
+    <circle cx="166" cy="124" r="8" fill="#06202b"/>
+    <circle cx="166" cy="156" r="8" fill="#06202b"/>
+    <circle cx="150" cy="140" r="8" fill="#06202b"/>
+    <circle cx="182" cy="140" r="8" fill="#3dd6f5"/>
+  </g>
+</svg>

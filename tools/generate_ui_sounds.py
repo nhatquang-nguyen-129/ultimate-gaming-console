@@ -42,6 +42,13 @@ SOUNDS: dict[str, list[Tone]] = {
     "ui_back": [Tone(587, 587, 0.05, 0.4), Tone(392, 392, 0.08, 0.4)],
     # Thông báo (toast): một nốt mềm
     "ui_notify": [Tone(880, 880, 0.12, 0.3)],
+    # Khởi động (boot screen): ba nốt đi lên, nốt cuối ngân dài
+    "ui_boot": [
+        Tone(523, 523, 0.12, 0.35),
+        Tone(659, 659, 0.12, 0.35),
+        Tone(784, 784, 0.12, 0.35),
+        Tone(1047, 1047, 0.7, 0.4),
+    ],
 }
 
 
